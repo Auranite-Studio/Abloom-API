@@ -1595,12 +1595,12 @@ public class ElementDamageHandler {
             case PHYSICAL -> 12 * 20;
             case WIND -> 15 * 20;
             case WATER -> 15 * 20;
-            case EARTH -> 5 * 20;
+            case EARTH -> 4 * 20;
             case ICE -> 14 * 20;
             case ELECTRIC -> 14 * 20;
             case ENERGY -> 14 * 20;
             case NATURAL -> 12 * 20;
-            case QUANTUM -> 6 * 20;
+            case QUANTUM -> 4 * 20;
             case ETHER -> 12 * 20;
             case LIGHT -> 15 * 20;
             case SHADOW -> 14 * 20;
