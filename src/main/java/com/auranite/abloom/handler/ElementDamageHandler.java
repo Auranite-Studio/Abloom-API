@@ -407,24 +407,13 @@ public class ElementDamageHandler {
         float currentAccumMultiplier = 1.0f;
         float stageDamageMultiplier = 1.0f;
 
-        // Check if element was overridden by enchantments (skip stage progression for these)
-        boolean elementOverriddenByEnchantment = false;
-        if (type != null && attacker != null) {
-            IElementalType enchantmentType = getOverrideElementTypeFromEnchantments(attacker);
-            if (enchantmentType != null && enchantmentType.name().equals(type.name())) {
-                elementOverriddenByEnchantment = true;
-            }
-        }
-
         // Check if the element came from a projectile (not from the attacker's weapon directly)
         Entity directEntity = source.getDirectEntity();
         boolean projectileDriven = directEntity != null && ElementalProjectileRegistry.isElementalProjectile(directEntity);
 
         // Check for multi-stage weapon: update stage progression and apply stage element in one pass
-        // Only apply stage elements if the damage is NOT projectile-driven and NOT enchantment-overridden
-        // (projectiles with allowOverride=true should keep their attached element priority)
         // Note: type can be null here for multi-stage weapons - it will be set from the stage data
-        if (attacker != null && source.getEntity() == attacker && !projectileDriven && !elementOverriddenByEnchantment) {
+        if (attacker != null && source.getEntity() == attacker && !projectileDriven) {
             ItemStack weapon = attacker.getMainHandItem();
             ResourceLocation weaponId = BuiltInRegistries.ITEM.getKey(weapon.getItem());
 
@@ -484,10 +473,17 @@ public class ElementDamageHandler {
                         type = stageData.element();
                         currentAccumMultiplier = stageData.accumulation();
                         stageDamageMultiplier = stageData.damageMultiplier();
-
-
                     }
                 }
+            }
+        }
+
+        // Apply enchantment element override AFTER stage progression
+        // This allows multi-stage weapons to cycle stages while using the enchantment's element
+        if (attacker != null) {
+            IElementalType enchantmentType = getOverrideElementTypeFromEnchantments(attacker);
+            if (enchantmentType != null) {
+                type = enchantmentType;
             }
         }
 
@@ -771,16 +767,7 @@ public class ElementDamageHandler {
     }
 
     private static IElementalType getElementTypeFromSource(DamageSource source) {
-        // === Enchantment override has HIGHEST priority ===
         Entity causingEntity = source.getEntity();
-        if (causingEntity instanceof LivingEntity attacker) {
-            IElementalType enchantmentOverride = getOverrideElementTypeFromEnchantments(attacker);
-            if (enchantmentOverride != null) {
-                return enchantmentOverride;
-            }
-        }
-        // ================================================
-
         Entity directEntity = source.getDirectEntity();
         if (directEntity != null) {
             // ElementalProjectileRegistry now handles attachment priority internally
