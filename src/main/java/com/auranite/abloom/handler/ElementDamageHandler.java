@@ -68,8 +68,8 @@ record CritResult(float damage, boolean isCrit, boolean isMultiCrit) {}
  * </ul>
  *
  * <p>This mod uses a priority-based system for damage event handling to avoid conflicts
- * with other mods that may also modify damage. Use the {@link DamagePriority} annotation
- * on event handlers to control processing order.</p>
+ * with other mods that may also modify damage. Use {@link DamageModificationManager} to
+ * register callbacks before or after Abloom's processing.</p>
  *
  * <p>For integration with other mods, use {@link DamageModificationManager} to register
  * damage modification callbacks with specific priorities.</p>
@@ -141,34 +141,15 @@ public class ElementDamageHandler {
     public static float processDamageWithPriority(LivingEntity target, DamageSource source, float baseDamage, float modifiedDamage) {
         if (target == null || source == null) return modifiedDamage;
 
-        // Check if current damage differs from base damage
-        // If it does, another mod has already modified it
-        if (modifiedDamage != baseDamage) {
-            // Another mod modified the damage; processLivingHurtInternal handles accumulation internally
-            // Process damage through doProcessLivingHurt with the modified damage
-            // This ensures elemental calculations and display manager are called
-            float processedDamage = processLivingHurtInternal(target, source, baseDamage, modifiedDamage);
+        // Keep direct changes made by earlier event handlers, then run registered high-priority
+        // callbacks before Abloom's elemental calculations.
+        float beforeAbloom = DamageModificationManager.processHighPriorityDamage(
+                target, source, baseDamage, modifiedDamage);
+        float afterAbloom = processLivingHurtInternal(target, source, baseDamage, beforeAbloom);
 
-            // Apply low-priority modifiers AFTER Abloom
-            float finalDamage = DamageModificationManager.processLowPriorityDamage(target, source, processedDamage);
-            return finalDamage;
-        }
-
-        // Use DamageModificationManager to process damage modifications BEFORE Abloom
-        // This ensures all registered modifiers are called in priority order
-        // Mods with priority > 0 (HIGH priority) will process BEFORE this handler
-        float processedDamage = baseDamage;
-
-        // Process high-priority modifiers (priority > 0) BEFORE Abloom
-        processedDamage = DamageModificationManager.processHighPriorityDamage(target, source, processedDamage);
-
-        // Normal processing flow - no other mod modified damage yet
-        float finalDamage = processLivingHurtInternal(target, source, baseDamage, processedDamage);
-
-        // Process low-priority modifiers (priority <= 0) AFTER Abloom
-        finalDamage = DamageModificationManager.processLowPriorityDamage(target, source, finalDamage);
-
-        return finalDamage;
+        // The callback API receives the original input as baseDamage and the accumulated result
+        // from earlier callbacks as currentDamage.
+        return DamageModificationManager.processLowPriorityDamage(target, source, baseDamage, afterAbloom);
     }
 
     /**
@@ -182,11 +163,12 @@ public class ElementDamageHandler {
      * @return the final damage after all calculations
      */
     private static float processLivingHurtInternal(LivingEntity target, DamageSource source, float baseDamage, float currentDamage) {
+        boolean wasProcessingDamage = IS_PROCESSING_DAMAGE.get();
         IS_PROCESSING_DAMAGE.set(true);
         try {
             return doProcessLivingHurt(target, source, baseDamage, currentDamage);
         } finally {
-            IS_PROCESSING_DAMAGE.set(false);
+            IS_PROCESSING_DAMAGE.set(wasProcessingDamage);
         }
     }
 
@@ -325,9 +307,8 @@ public class ElementDamageHandler {
      * Other mods can register damage modifiers via DamageModificationManager to control
      * their processing order relative to Abloom.
      *
-     * For mods that directly modify event.setNewDamage(), Abloom will see the modified damage
-     * and add appropriate accumulation points. Abloom will NOT overwrite damage that was modified
-     * by other mods.
+     * Direct changes made by earlier event handlers become the current input to Abloom's
+     * elemental multipliers. Later event handlers still run after this LOW-priority handler.
      */
     @SubscribeEvent
     public static void onServerStarted(net.neoforged.neoforge.event.server.ServerStartedEvent event) {
@@ -406,6 +387,7 @@ public class ElementDamageHandler {
         IElementalType type = getElementTypeFromSource(source);
         float currentAccumMultiplier = 1.0f;
         float stageDamageMultiplier = 1.0f;
+        boolean hasCurrentWeaponStage = false;
 
         // Check if the element came from a projectile (not from the attacker's weapon directly)
         Entity directEntity = source.getDirectEntity();
@@ -473,6 +455,7 @@ public class ElementDamageHandler {
                         type = stageData.element();
                         currentAccumMultiplier = stageData.accumulation();
                         stageDamageMultiplier = stageData.damageMultiplier();
+                        hasCurrentWeaponStage = true;
                     }
                 }
             }
@@ -539,7 +522,7 @@ public class ElementDamageHandler {
 
         float damageMultiplier = 1.0f;
 
-        float damage = baseDamage * stageDamageMultiplier * damageMultiplier;
+        float damage = currentDamage * stageDamageMultiplier * damageMultiplier;
 
         float effectiveAccumMultiplier = 0.0f;
         if (source.getDirectEntity() != null) {
@@ -548,7 +531,7 @@ public class ElementDamageHandler {
         }
         if (effectiveAccumMultiplier == 0.0f && source.getEntity() instanceof LivingEntity attackerEntity) {
             ItemStack weapon = attackerEntity.getMainHandItem();
-            if (currentAccumMultiplier > 1.0f) {
+            if (hasCurrentWeaponStage) {
                 // Multi-stage weapon: use stage accumulation
                 effectiveAccumMultiplier = currentAccumMultiplier;
             } else if (ElementalWeaponComponent.hasElement(weapon)) {
@@ -767,14 +750,20 @@ public class ElementDamageHandler {
     }
 
     private static IElementalType getElementTypeFromSource(DamageSource source) {
-        Entity causingEntity = source.getEntity();
         Entity directEntity = source.getDirectEntity();
         if (directEntity != null) {
             // ElementalProjectileRegistry now handles attachment priority internally
             Optional<IElementalType> element = ElementalProjectileRegistry.getElementForEntity(directEntity);
             if (element.isPresent()) return element.get();
         }
-        causingEntity = source.getEntity();
+
+        Optional<ResourceLocation> damageTypeKey = source.typeHolder().unwrapKey().map(ResourceKey::location);
+        if (damageTypeKey.isPresent()) {
+            Optional<IElementalType> customOverride = CustomElementRegistry.getElementForDamageType(damageTypeKey.get());
+            if (customOverride.isPresent()) return customOverride.get();
+        }
+
+        Entity causingEntity = source.getEntity();
         if (causingEntity instanceof LivingEntity attacker) {
             ItemStack weapon = attacker.getMainHandItem();
             ResourceLocation weaponId = BuiltInRegistries.ITEM.getKey(weapon.getItem());
@@ -794,11 +783,13 @@ public class ElementDamageHandler {
 
             Optional<? extends IElementalType> componentType = ElementalWeaponComponent.getElement(weapon);
             if (componentType.isPresent()) return componentType.get();
-            IElementalType registryType = ElementalWeaponRegistry.getElementType(weapon);
+            IElementalType registryType = ElementalWeaponRegistry.getRegisteredElementType(weapon);
             if (registryType != null) return registryType;
         }
         String msgId = source.type().msgId();
         if (msgId != null) {
+            Optional<? extends IElementalType> customType = IElementalType.byDamageTypeId(msgId);
+            if (customType.isPresent()) return customType.get();
             for (com.auranite.abloom.util.ElementType type : com.auranite.abloom.util.ElementType.values()) {
                 if (type.damageTypeId().equals(msgId) || type.getFullDamageTypeId().equals(msgId)) return type;
             }
@@ -812,7 +803,7 @@ public class ElementDamageHandler {
         if (stack == null || stack.isEmpty()) return null;
         Optional<? extends IElementalType> componentType = ElementalWeaponComponent.getElement(stack);
         if (componentType.isPresent()) return componentType.get();
-        return ElementalWeaponRegistry.getElementType(stack);
+        return ElementalWeaponRegistry.getRegisteredElementType(stack);
     }
 
     public static ItemStack createElementalItem(net.minecraft.world.item.Item item, IElementalType type, int count) {
@@ -1028,7 +1019,8 @@ public class ElementDamageHandler {
 
         for (ItemStack armorStack : entity.getArmorSlots()) {
             if (!armorStack.isEmpty()) {
-                float resistance = ElementalResistanceComponent.getResistance(armorStack, type);
+                float resistance = ElementalResistanceComponent.getResistance(armorStack, type)
+                        + com.auranite.abloom.registries.ArmorResistanceRegistry.getResistance(armorStack, type);
                 totalResistance += resistance;
             }
         }
@@ -1053,7 +1045,7 @@ public class ElementDamageHandler {
 
         ResourceLocation elementId = data.get().elementId();
         String namespace = elementId.getNamespace();
-        String elementName = type.name().toLowerCase(java.util.Locale.ROOT);
+        String elementName = elementId.getPath().toLowerCase(java.util.Locale.ROOT);
 
         // Check if this element has a base_element set
         String baseElement = CustomElementRegistry.getBaseElement(type);
@@ -1630,8 +1622,8 @@ public class ElementDamageHandler {
     }
 
     public static void dealElementDamage(Entity target, IElementalType type, float amount, float accumMultiplier, Entity attacker, boolean bypassKnockback) {
-        // Recursion guard is handled in doProcessLivingHurt via entity.hurt() callback.
-        // Each DoT effect can process independently without blocking other DoT effects.
+        // Calculate elemental effects once, then suppress elemental event processing for the
+        // resulting hurt call. Each DoT can process independently after that call completes.
         processDealElementDamage(target, type, amount, accumMultiplier, attacker, bypassKnockback);
     }
 
@@ -1765,11 +1757,19 @@ public class ElementDamageHandler {
 
         if (target.level() instanceof ServerLevel serverLevel) {
             var damageTypeRegistry = serverLevel.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE);
-            var rl = ResourceLocation.fromNamespaceAndPath(AbloomMod.MODID, type.damageTypeId());
+            ResourceLocation rl = type.isCustom()
+                    ? ResourceLocation.fromNamespaceAndPath(AbloomMod.MODID, "physical_dmg")
+                    : ResourceLocation.fromNamespaceAndPath(AbloomMod.MODID, type.damageTypeId());
             var damageTypeHolder = damageTypeRegistry.getHolder(rl);
             if (damageTypeHolder.isPresent()) {
                 DamageSource source = new DamageSource(damageTypeHolder.get(), attacker, attacker);
-                target.hurt(source, finalDamage);
+                boolean wasProcessingDamage = IS_PROCESSING_DAMAGE.get();
+                IS_PROCESSING_DAMAGE.set(true);
+                try {
+                    target.hurt(source, finalDamage);
+                } finally {
+                    IS_PROCESSING_DAMAGE.set(wasProcessingDamage);
+                }
                 if (bypassKnockback) {
                     // Cancel only horizontal knockback, preserve vertical velocity (e.g. jumping)
                     livingTarget.setDeltaMovement(livingTarget.getDeltaMovement().x, livingTarget.getDeltaMovement().y, livingTarget.getDeltaMovement().z);

@@ -13,6 +13,7 @@ import net.minecraft.world.effect.MobEffect;
 import javax.annotation.Nullable;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -30,6 +31,10 @@ public class CustomElementRegistry {
     /** Thread-safe registry mapping element name -> element data */
     private static final Map<String, CustomElementData> ELEMENT_DATA_BY_NAME = new ConcurrentHashMap<>();
 
+    /** Damage type registry key -> custom element, including aliases configured by datapacks. */
+    private static final Map<ResourceLocation, IElementalType> ELEMENT_BY_DAMAGE_TYPE = new ConcurrentHashMap<>();
+    private static final Set<ResourceLocation> DATAPACK_ELEMENT_IDS = ConcurrentHashMap.newKeySet();
+
     private CustomElementRegistry() {
         // Utility class
     }
@@ -41,14 +46,35 @@ public class CustomElementRegistry {
      * @return true if the element was newly registered, false if a duplicate was detected
      */
     public static boolean register(CustomElementData elementData) {
+        return registerInternal(elementData, false);
+    }
+
+    /** Registers element data loaded from the currently active datapack set. */
+    public static boolean registerDatapack(CustomElementData elementData) {
+        return registerInternal(elementData, true);
+    }
+
+    private static boolean registerInternal(CustomElementData elementData, boolean datapack) {
+        if (elementData == null || elementData.elementId() == null) return false;
         ResourceLocation elementId = elementData.elementId();
-        String elementName = elementData.getElementName();
+        String elementName = elementData.getRegistryName();
 
         if (ELEMENT_DATA_BY_ID.containsKey(elementId)) {
             AbloomMod.LOGGER.warn("Duplicate custom element registration for ID '{}' (from mod '{}'), skipping",
                     elementId, elementData.elementId().getNamespace());
             return false;
         }
+
+        IElementalType elementType = ElementType.getCustomTypeByName(elementName).orElse(null);
+        if (elementType == null) {
+            // Preserve compatibility for code that registered custom types by their old path-only name.
+            elementType = ElementType.getCustomTypeByName(elementData.getElementName()).orElse(null);
+        }
+        if (elementType == null) {
+            AbloomMod.LOGGER.warn("Custom element type '{}' is not registered; skipping its data", elementName);
+            return false;
+        }
+        elementName = elementType.name();
 
         if (ELEMENT_DATA_BY_NAME.containsKey(elementName)) {
             AbloomMod.LOGGER.warn("Duplicate custom element registration for name '{}' (from mod '{}'), skipping",
@@ -58,9 +84,86 @@ public class CustomElementRegistry {
 
         ELEMENT_DATA_BY_ID.put(elementId, elementData);
         ELEMENT_DATA_BY_NAME.put(elementName, elementData);
+        registerDamageType(ResourceLocation.fromNamespaceAndPath(
+                elementId.getNamespace(), elementId.getPath() + "_dmg"), elementType);
+        for (ResourceLocation damageType : elementData.overrideDamageTypes()) {
+            registerDamageType(damageType, elementType);
+        }
+        if (datapack) DATAPACK_ELEMENT_IDS.add(elementId);
 
         AbloomMod.LOGGER.debug("Registered custom element data: {} (name: {})", elementId, elementName);
         return true;
+    }
+
+    private static void registerDamageType(ResourceLocation damageType, IElementalType elementType) {
+        IElementalType previous = ELEMENT_BY_DAMAGE_TYPE.putIfAbsent(damageType, elementType);
+        if (previous != null && !previous.equals(elementType)) {
+            AbloomMod.LOGGER.warn("Damage type '{}' is already assigned to element {}; keeping the first registration",
+                    damageType, previous.name());
+        }
+    }
+
+    /** Replaces custom definitions from the active datapacks while preserving code registrations. */
+    public static void replaceDatapackElements(java.util.Collection<CustomElementData> elements) {
+        clearDatapackElements();
+        if (elements == null) return;
+
+        for (CustomElementData elementData : elements) {
+            String elementName = elementData.getRegistryName();
+            boolean typeRegistered = ElementType.registerDatapackCustomElementType(
+                    elementName,
+                    elementData.getDamageTypeId(),
+                    elementData.getDisplayName(),
+                    elementData.getRawElementTranslationKey(),
+                    elementData.getRawResonanceTranslationKey(),
+                    elementData.baseElement()
+            );
+            if (typeRegistered) {
+                registerDatapack(elementData);
+            } else {
+                AbloomMod.LOGGER.warn("Duplicate custom element '{}' from datapacks; skipping", elementData.elementId());
+            }
+        }
+    }
+
+    /** Removes datapack definitions and their element types, leaving code registrations intact. */
+    public static void clearDatapackElements() {
+        for (ResourceLocation elementId : DATAPACK_ELEMENT_IDS) {
+            CustomElementData removed = ELEMENT_DATA_BY_ID.remove(elementId);
+            if (removed != null) ELEMENT_DATA_BY_NAME.remove(removed.getRegistryName(), removed);
+        }
+        DATAPACK_ELEMENT_IDS.clear();
+        ElementType.clearDatapackCustomElementTypes();
+        rebuildDamageTypeIndex();
+    }
+
+    private static void rebuildDamageTypeIndex() {
+        ELEMENT_BY_DAMAGE_TYPE.clear();
+        for (CustomElementData data : ELEMENT_DATA_BY_ID.values()) {
+            IElementalType type = ElementType.getCustomTypeByName(data.getRegistryName())
+                    .orElseGet(() -> ElementType.getCustomTypeByName(data.getElementName()).orElse(null));
+            if (type == null) continue;
+            registerDamageType(data.elementId(), type);
+            registerDamageType(ResourceLocation.fromNamespaceAndPath(
+                    data.elementId().getNamespace(), data.elementId().getPath() + "_dmg"), type);
+            for (ResourceLocation damageType : data.overrideDamageTypes()) {
+                registerDamageType(damageType, type);
+            }
+        }
+    }
+
+    /** Looks up a custom element by the registry key of the incoming damage type. */
+    public static Optional<IElementalType> getElementForDamageType(ResourceLocation damageType) {
+        return damageType == null ? Optional.empty() : Optional.ofNullable(ELEMENT_BY_DAMAGE_TYPE.get(damageType));
+    }
+
+    /** Returns the generated damage type used when the API creates damage for this element. */
+    public static Optional<ResourceLocation> getDamageTypeForElement(IElementalType type) {
+        if (type == null || !type.isCustom()) return Optional.empty();
+        CustomElementData data = ELEMENT_DATA_BY_NAME.get(type.name());
+        if (data == null) return Optional.empty();
+        return Optional.of(ResourceLocation.fromNamespaceAndPath(
+                data.elementId().getNamespace(), data.elementId().getPath() + "_dmg"));
     }
 
     /**
@@ -86,7 +189,9 @@ public class CustomElementRegistry {
         if (elementName == null || elementName.isEmpty()) {
             return Optional.empty();
         }
-        return Optional.ofNullable(ELEMENT_DATA_BY_NAME.get(elementName.toUpperCase(java.util.Locale.ROOT)));
+        Optional<ElementType.CustomElementType> type = ElementType.getCustomTypeByName(elementName);
+        if (type.isPresent()) return Optional.ofNullable(ELEMENT_DATA_BY_NAME.get(type.get().name()));
+        return Optional.empty();
     }
 
     /**
@@ -229,7 +334,7 @@ public class CustomElementRegistry {
      * @return true if the element exists
      */
     public static boolean hasElement(String elementName) {
-        return ELEMENT_DATA_BY_NAME.containsKey(elementName.toUpperCase(java.util.Locale.ROOT));
+        return byElementName(elementName).isPresent();
     }
 
     /**
@@ -253,6 +358,9 @@ public class CustomElementRegistry {
     public static void clearAll() {
         ELEMENT_DATA_BY_ID.clear();
         ELEMENT_DATA_BY_NAME.clear();
+        ELEMENT_BY_DAMAGE_TYPE.clear();
+        DATAPACK_ELEMENT_IDS.clear();
+        ElementType.clearCustomTypes();
         AbloomMod.LOGGER.info("Cleared all custom element data");
     }
 

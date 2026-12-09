@@ -4,8 +4,11 @@ import com.auranite.abloom.AbloomMod;
 import com.auranite.abloom.registries.ArmorResistanceRegistry;
 import com.auranite.abloom.util.IElementalType;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.GsonHelper;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforgespi.locating.IModFile;
@@ -15,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -25,6 +29,7 @@ public class ArmorResistanceProvider {
     public static final String DATAPACK_PATH = "armor_resistances";
 
     public static void loadFromResources() {
+        ArmorResistanceRegistry.clearDatapackRegistrations();
         var modList = ModList.get();
 
         AtomicInteger totalLoadedCount = new AtomicInteger();
@@ -74,6 +79,32 @@ public class ArmorResistanceProvider {
         AbloomMod.LOGGER.info("Total: Loaded {} armor resistances from all mods", totalLoadedCount.get());
     }
 
+    /** Reloads armor resistance definitions from the active server datapacks. */
+    public static void loadFromResourceManager(ResourceManager resourceManager) {
+        Map<ResourceLocation, JsonElement> resources = new LinkedHashMap<>();
+        for (var entry : resourceManager.listResources(DATAPACK_PATH, id -> id.getPath().endsWith(".json")).entrySet()) {
+            ResourceLocation id = entry.getKey();
+            Resource resource = entry.getValue();
+            try (var reader = resource.openAsReader()) {
+                resources.put(id, JsonParser.parseReader(reader));
+            } catch (Exception e) {
+                AbloomMod.LOGGER.error("Failed to read armor resistance datapack resource {}", id, e);
+            }
+        }
+        loadFromJsonResources(resources);
+    }
+
+    /** Replaces armor resistance registrations from parsed resource manager or network resources. */
+    public static void loadFromJsonResources(Map<ResourceLocation, JsonElement> resources) {
+        ArmorResistanceRegistry.clearDatapackRegistrations();
+        AtomicInteger loadedCount = new AtomicInteger();
+        if (resources != null) {
+            resources.forEach((id, json) -> loadArmorFromJson(
+                    id.toString(), json.toString(), loadedCount, id.getNamespace()));
+        }
+        AbloomMod.LOGGER.info("Loaded {} armor resistance configurations from active datapacks", loadedCount.get());
+    }
+
     private static void loadArmorFromJson(String sourcePath, String jsonContent, AtomicInteger loadedCount, String modId) {
         try {
             JsonObject jsonObject = JsonParser.parseString(jsonContent).getAsJsonObject();
@@ -81,13 +112,6 @@ public class ArmorResistanceProvider {
             String item = GsonHelper.getAsString(jsonObject, "item");
             
             ResourceLocation itemLocation = ResourceLocation.parse(item);
-
-            // Проверяем, не зарегистрирован ли уже этот предмет
-            if (ArmorResistanceRegistry.isBuiltinRegistered(itemLocation)) {
-                AbloomMod.LOGGER.warn("Duplicate builtin registration for {} in {} (from mod {}), skipping", 
-                        itemLocation, sourcePath, modId);
-                return;
-            }
 
             // Парсим сопротивления
             Map<IElementalType, Float> resistances = new HashMap<>();
@@ -109,7 +133,7 @@ public class ArmorResistanceProvider {
                 return;
             }
 
-            ArmorResistanceRegistry.registerBuiltinArmor(itemLocation, resistances);
+            ArmorResistanceRegistry.registerDatapackArmor(itemLocation, resistances);
             loadedCount.getAndIncrement();
             AbloomMod.LOGGER.debug("Registered armor resistance: {} -> {} from mod {}",
                     itemLocation, resistances, modId);

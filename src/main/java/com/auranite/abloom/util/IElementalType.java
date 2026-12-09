@@ -9,7 +9,7 @@ import java.util.Optional;
 public interface IElementalType {
     /** Enum-style name (e.g. "FIRE", "PLASMA") */
     String name();
-    /** Damage type ID used in datapack JSON (e.g. "fire_dmg", "plasma_dmg") */
+    /** Damage type ID (e.g. "fire_dmg" or a namespaced custom ID such as "mod:plasma_dmg"). */
     String damageTypeId();
     /** Human-readable display name (e.g. "Fire", "Plasma") */
     String getDisplayName();
@@ -61,9 +61,8 @@ public interface IElementalType {
     @SuppressWarnings("unchecked")
     static Optional<? extends IElementalType> byDamageTypeId(String id) {
         if (id == null || id.isEmpty()) return Optional.empty();
-        String cleanId = id.contains(":") ? id.substring(id.indexOf(":") + 1) : id;
         Optional<ElementType> builtin = ElementType.fromDamageTypeId(id);
         if (builtin.isPresent()) return builtin;
-        return ElementType.getCustomTypeByDamageId(cleanId);
+        return ElementType.getCustomTypeByDamageId(id);
     }
 }

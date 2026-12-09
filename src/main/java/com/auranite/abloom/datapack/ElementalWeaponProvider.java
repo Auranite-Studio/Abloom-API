@@ -4,9 +4,12 @@ import com.auranite.abloom.AbloomMod;
 import com.auranite.abloom.util.IElementalType;
 import com.auranite.abloom.registries.ElementalWeaponRegistry;
 import com.auranite.abloom.datapack.ElementalWeaponData.WeaponStage;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.neoforged.fml.ModList;
 
 import java.io.IOException;
@@ -14,6 +17,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
@@ -27,6 +32,7 @@ public class ElementalWeaponProvider {
     public static final String DATAPACK_PATH = "elemental_weapons";
 
     public static void loadFromResources() {
+        ElementalWeaponRegistry.clearDatapackRegistrations();
         var modList = ModList.get();
 
         AtomicInteger totalLoadedCount = new AtomicInteger();
@@ -58,7 +64,7 @@ public class ElementalWeaponProvider {
                                 String jsonContent = Files.readString(path, StandardCharsets.UTF_8);
                                 String sourcePath = rootPath.relativize(path).toString().replace('\\', '/');
 
-                                loadWeaponFromJson(sourcePath, jsonContent, loadedCount, modId);
+                                loadWeaponFromJson(sourcePath, jsonContent, loadedCount, modId, false);
                             } catch (IOException e) {
                                 AbloomMod.LOGGER.error("Failed to read elemental weapon from {}", path, e);
                             }
@@ -76,7 +82,38 @@ public class ElementalWeaponProvider {
         AbloomMod.LOGGER.info("Total: Loaded {} elemental weapons from all mods", totalLoadedCount.get());
     }
 
-    private static void loadWeaponFromJson(String sourcePath, String jsonContent, AtomicInteger loadedCount, String modId) {
+    /** Reloads weapon definitions from the active server datapacks. */
+    public static void loadFromResourceManager(ResourceManager resourceManager) {
+        Map<ResourceLocation, JsonElement> resources = new LinkedHashMap<>();
+        for (var entry : resourceManager.listResources(DATAPACK_PATH, id -> id.getPath().endsWith(".json")).entrySet()) {
+            ResourceLocation id = entry.getKey();
+            Resource resource = entry.getValue();
+            try (var reader = resource.openAsReader()) {
+                resources.put(id, JsonParser.parseReader(reader));
+            } catch (Exception e) {
+                AbloomMod.LOGGER.error("Failed to read elemental weapon datapack resource {}", id, e);
+            }
+        }
+        loadFromJsonResources(resources);
+    }
+
+    /** Replaces weapon registrations from a parsed set of resource manager or network resources. */
+    public static void loadFromJsonResources(Map<ResourceLocation, JsonElement> resources) {
+        // Restore the bundled mod defaults first. ResourceManager does not necessarily expose
+        // mod-provided data through this listener on every reload, and an empty world datapack
+        // must never erase the weapons loaded during common setup.
+        loadFromResources();
+        AtomicInteger loadedCount = new AtomicInteger();
+        if (resources != null) {
+            resources.forEach((id, json) -> loadWeaponFromJson(
+                    id.toString(), json.toString(), loadedCount, id.getNamespace(), true));
+        }
+        AbloomMod.LOGGER.info("Loaded {} elemental weapon overrides from active datapacks ({} total registered)",
+                loadedCount.get(), ElementalWeaponRegistry.getRegisteredCount());
+    }
+
+    private static void loadWeaponFromJson(String sourcePath, String jsonContent, AtomicInteger loadedCount,
+            String modId, boolean replaceExisting) {
         try {
             JsonObject jsonObject = JsonParser.parseString(jsonContent).getAsJsonObject();
 
@@ -90,11 +127,8 @@ public class ElementalWeaponProvider {
             }
 
             ResourceLocation location = itemLocation.get();
-
-            if (ElementalWeaponRegistry.isBuiltinRegistered(location)) {
-                AbloomMod.LOGGER.warn("Duplicate builtin registration for {} in {} (from mod {}), skipping",
-                        location, sourcePath, modId);
-                return;
+            if (replaceExisting) {
+                ElementalWeaponRegistry.removeDatapackWeapon(location);
             }
 
             // Determine the base element for tooltip display
@@ -104,7 +138,7 @@ public class ElementalWeaponProvider {
                 return;
             }
             IElementalType baseElement = baseElementOpt.get();
-            ElementalWeaponRegistry.setBaseElement(location, baseElement);
+            ElementalWeaponRegistry.setDatapackBaseElement(location, baseElement);
 
             // Handle multi-stage weapons
             if (weaponData.hasStages()) {
@@ -123,7 +157,7 @@ public class ElementalWeaponProvider {
                     IElementalType stageElement = stageElementOpt.get();
 
                     // Register each stage separately with its element, accumulation, and damage multiplier
-                    ElementalWeaponRegistry.registerBuiltinWeaponWithStage(
+                    ElementalWeaponRegistry.registerDatapackWeaponWithStage(
                             location,
                             stage.getStageNumber(),
                             stageElement,
@@ -142,7 +176,7 @@ public class ElementalWeaponProvider {
                 // Legacy single-element format
                 IElementalType elementType = baseElement;
 
-                ElementalWeaponRegistry.registerBuiltinWeapon(
+                ElementalWeaponRegistry.registerDatapackWeapon(
                         location,
                         elementType,
                         weaponData.getAccumulationMultiplier(),
@@ -160,4 +194,5 @@ public class ElementalWeaponProvider {
             AbloomMod.LOGGER.error("Failed to load elemental weapon from {} (from mod {})", sourcePath, modId, e);
         }
     }
+
 }

@@ -15,8 +15,9 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public class EffectDisplayNetworking {
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar("1");
-        registrar.playBidirectional(SyncEntityEffectsMessage.TYPE, SyncEntityEffectsMessage.STREAM_CODEC, SyncEntityEffectsMessage::handle);
-        registrar.playBidirectional(SyncResonanceAccumulationMessage.TYPE, SyncResonanceAccumulationMessage.STREAM_CODEC, SyncResonanceAccumulationMessage::handle);
+        registrar.playToClient(SyncEntityEffectsMessage.TYPE, SyncEntityEffectsMessage.STREAM_CODEC, SyncEntityEffectsMessage::handle);
+        registrar.playToClient(SyncResonanceAccumulationMessage.TYPE, SyncResonanceAccumulationMessage.STREAM_CODEC, SyncResonanceAccumulationMessage::handle);
+        registrar.playToClient(SyncAbloomDataMessage.TYPE, SyncAbloomDataMessage.STREAM_CODEC, SyncAbloomDataMessage::handle);
     }
 
     @SubscribeEvent

@@ -122,7 +122,7 @@ public class ElementalWeaponUtils {
      */
     public static boolean isElemental(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
-        return getElementType(stack) != null || isMultiStageWeapon(stack);
+        return ElementalWeaponComponent.hasElement(stack) || ElementalWeaponRegistry.hasWeaponData(stack);
     }
 
     /**

@@ -26,6 +26,8 @@ import org.jetbrains.annotations.NotNull;
 
 @EventBusSubscriber(modid = "abloom")
 public record SyncEntityEffectsMessage(int entityId, List<MobEffectInstance> effects) implements CustomPacketPayload {
+    private static final int MAX_SYNCED_EFFECTS = 256;
+
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("abloom", "sync_entity_effects");
     public static final StreamCodec<FriendlyByteBuf, SyncEntityEffectsMessage> STREAM_CODEC = StreamCodec.ofMember(SyncEntityEffectsMessage::encode, SyncEntityEffectsMessage::new);
     public static final CustomPacketPayload.Type<SyncEntityEffectsMessage> TYPE;
@@ -46,6 +48,9 @@ public record SyncEntityEffectsMessage(int entityId, List<MobEffectInstance> eff
 
     private static List<MobEffectInstance> readEffects(FriendlyByteBuf buf) {
         int size = buf.readInt();
+        if (size < 0 || size > MAX_SYNCED_EFFECTS) {
+            throw new IllegalArgumentException("Invalid synchronized effect count: " + size);
+        }
         List<MobEffectInstance> effects = new ArrayList<>(size);
 
         for (int i = 0; i < size; ++i) {

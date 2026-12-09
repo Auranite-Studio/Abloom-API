@@ -52,6 +52,11 @@ public class DamageModificationManager {
         Collections.sort(MODIFIERS, (a, b) -> Integer.compare(b.priority, a.priority));
     }
 
+    /** Registers a modifier at NORMAL priority (0). */
+    public static void registerModifier(DamageModifier modifier) {
+        registerModifier(modifier, 0);
+    }
+
     /**
      * Processes damage through registered modifiers with priority > 0 (before Abloom).
      * Modifiers are called in priority order (highest first).
@@ -62,7 +67,12 @@ public class DamageModificationManager {
      * @return the damage after high-priority modifications
      */
     public static float processHighPriorityDamage(LivingEntity target, DamageSource source, float baseDamage) {
-        float currentDamage = baseDamage;
+        return processHighPriorityDamage(target, source, baseDamage, baseDamage);
+    }
+
+    /** Processes high-priority callbacks while preserving prior event modifications. */
+    public static float processHighPriorityDamage(LivingEntity target, DamageSource source,
+            float baseDamage, float currentDamage) {
 
         for (DamageModifierWrapper wrapper : MODIFIERS) {
             // Only process modifiers with priority > 0 (before Abloom)
@@ -88,13 +98,21 @@ public class DamageModificationManager {
      * @return the damage after low-priority modifications
      */
     public static float processLowPriorityDamage(LivingEntity target, DamageSource source, float currentDamage) {
+        return processLowPriorityDamage(target, source, currentDamage, currentDamage);
+    }
+
+    /**
+     * Processes low-priority callbacks with the original input and the current result kept separate.
+     */
+    public static float processLowPriorityDamage(LivingEntity target, DamageSource source,
+            float baseDamage, float currentDamage) {
         float finalDamage = currentDamage;
 
         for (DamageModifierWrapper wrapper : MODIFIERS) {
             // Only process modifiers with priority <= 0 (after Abloom)
             if (wrapper.priority <= 0) {
                 try {
-                    finalDamage = wrapper.modifyDamage(target, source, currentDamage, finalDamage);
+                    finalDamage = wrapper.modifyDamage(target, source, baseDamage, finalDamage);
                 } catch (Exception e) {
                     AbloomMod.LOGGER.error("Error in low-priority damage modifier callback", e);
                 }

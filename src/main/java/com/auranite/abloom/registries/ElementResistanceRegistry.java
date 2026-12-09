@@ -26,6 +26,8 @@ public class ElementResistanceRegistry {
     public static void init(net.minecraft.core.HolderLookup.Provider lookupProvider) {
         AbloomMod.LOGGER.info("Initializing Element Resistance Registry (Tag-based)...");
 
+        ElementResistanceManager.clearTagResistances();
+
         try {
             // Initialize built-in element types from all mods
             for (com.auranite.abloom.util.ElementType elementType : com.auranite.abloom.util.ElementType.values()) {
@@ -56,7 +58,9 @@ public class ElementResistanceRegistry {
                         com.auranite.abloom.util.ElementType.getCustomTypeByName(customName).orElse(null);
                 
                 if (customType != null) {
-                    String tagName = customType.damageTypeId().replace("_dmg", "").toLowerCase();
+                    String tagName = CustomElementRegistry.getData(customType)
+                            .map(data -> data.elementId().getPath())
+                            .orElse(customType.name().toLowerCase(java.util.Locale.ROOT));
 
                     try {
                         ElementResistanceManager.loadFromTag(

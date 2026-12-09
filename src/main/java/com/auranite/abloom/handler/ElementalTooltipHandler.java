@@ -2,6 +2,7 @@ package com.auranite.abloom.handler;
 
 import com.auranite.abloom.*;
 import com.auranite.abloom.component.ElementalResistanceComponent;
+import com.auranite.abloom.component.ElementalWeaponComponent;
 import com.auranite.abloom.handler.ElementDamageHandler;
 import com.auranite.abloom.registries.ElementalWeaponRegistry;
 import com.auranite.abloom.init.AbloomModAttributes;
@@ -110,7 +111,8 @@ public class ElementalTooltipHandler {
         ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
 
         // Show attack stages count if weapon has stages
-        if (ElementalWeaponRegistry.hasStages(itemId)) {
+        boolean hasStages = ElementalWeaponRegistry.hasStages(itemId);
+        if (hasStages) {
             List<ElementalWeaponRegistry.StageData> stages = ElementalWeaponRegistry.getStages(itemId);
             MutableComponent stagesText = Component.translatable(
                     KEY_ATTACK_STAGES_COUNT,
@@ -119,6 +121,15 @@ public class ElementalTooltipHandler {
             stagesText.setStyle(stagesText.getStyle().withColor(0x00AA00));
             event.getToolTip().add(Component.literal(" ").append(stagesText));
 
+            for (ElementalWeaponRegistry.StageData stage : stages) {
+                MutableComponent stageText = Component.translatable(
+                        "elemental.tooltip.stage_damage",
+                        stage.stageNumber() + 1,
+                        getElementText(stage.element()),
+                        Math.round(stage.damageMultiplier() * 100.0f));
+                stageText.setStyle(stageText.getStyle().withColor(getElementColor(stage.element())));
+                event.getToolTip().add(Component.literal(" ").append(stageText));
+            }
         }
 
         IElementalType type = ElementDamageHandler.getEffectiveElementType(stack);
@@ -127,7 +138,9 @@ public class ElementalTooltipHandler {
         float weaponCritDamage = ElementalWeaponUtils.getCritDamage(stack);
         float resonanceFrequency = ElementalWeaponUtils.getResonanceFrequency(stack);
 
-        if (type != null && (type.isPrismatic() || accumPoints > 1.0f)) {
+        boolean configuredElement = ElementalWeaponComponent.hasElement(stack)
+                || ElementalWeaponRegistry.hasWeaponData(stack);
+        if (type != null && configuredElement) {
             MutableComponent elementText = getElementText(type);
             event.getToolTip().add(1, elementText);
         }
@@ -183,7 +196,7 @@ public class ElementalTooltipHandler {
         }
 
         // Show resonance frequency if present
-        if (resonanceFrequency > 0.0f && accumPoints > 1.0f && !type.isPrismatic()) {
+        if (type != null && resonanceFrequency > 0.0f && accumPoints > 1.0f && !type.isPrismatic()) {
             MutableComponent resonanceText = Component.translatable(
                     KEY_RESONANCE_FREQUENCY,
                     Math.round(resonanceFrequency)
@@ -192,7 +205,7 @@ public class ElementalTooltipHandler {
             event.getToolTip().add(Component.literal(" ").append(resonanceText));
         }
 
-        if (accumPoints > 1.0f && !type.isPrismatic()) {
+        if (type != null && accumPoints > 1.0f && !type.isPrismatic()) {
             MutableComponent accumText = Component.translatable(
                     KEY_ACCUM_POINTS,
                     String.format("%d", Math.round(accumPoints))
@@ -243,11 +256,16 @@ public class ElementalTooltipHandler {
     }
 
     private static void handleResistanceTooltip(ItemStack stack, ItemTooltipEvent event) {
-        if (!ElementalResistanceComponent.hasResistance(stack)) {
+        if (!ElementalResistanceComponent.hasResistance(stack)
+                && com.auranite.abloom.registries.ArmorResistanceRegistry.getResistances(stack).isEmpty()) {
             return;
         }
 
         Map<IElementalType, Float> resistances = ElementalResistanceComponent.getAllResistances(stack);
+        for (Map.Entry<IElementalType, Float> entry : com.auranite.abloom.registries.ArmorResistanceRegistry
+                .getResistances(stack).entrySet()) {
+            resistances.merge(entry.getKey(), entry.getValue(), Float::sum);
+        }
         if (resistances.isEmpty()) return;
 
         MutableComponent headerText = Component.translatable(KEY_RESISTANCE_HEADER);

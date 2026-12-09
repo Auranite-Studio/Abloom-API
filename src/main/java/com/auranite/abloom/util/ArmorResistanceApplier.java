@@ -5,12 +5,14 @@ import com.auranite.abloom.registries.ArmorResistanceRegistry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.component.CustomData;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.ModifyDefaultComponentsEvent;
 
 import java.util.Map;
 
-@EventBusSubscriber(modid = AbloomMod.MODID)
+/**
+ * Legacy default-component hook retained for binary compatibility. Armor resistance
+ * values are now read from the live registry so datapack reloads take effect.
+ */
 public class ArmorResistanceApplier {
 
     @SubscribeEvent

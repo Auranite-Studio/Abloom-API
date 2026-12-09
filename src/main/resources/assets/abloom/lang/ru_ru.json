@@ -110,6 +110,7 @@
   "elemental.tooltip.crit_damage": "Крит. урон: %s",
   "elemental.tooltip.resonance_frequency": "Частота резонанса: %d",
   "elemental.tooltip.attack_stages_count": "Этапы атак: %d",
+  "elemental.tooltip.stage_damage": "Этап %d: %s (%d%% урона)",
   "elemental.tooltip.prismatic": "Призматический урон",
   "elemental.resistance.prismatic": "Сопр. призматическому урону: ",
   "item.abloom.prismatic_stick": "Призматическая палочка",

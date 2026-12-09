@@ -111,6 +111,7 @@
   "elemental.tooltip.crit_damage": "Crit DMG: %s",
   "elemental.tooltip.resonance_frequency": "Resonance Freq: %d",
   "elemental.tooltip.attack_stages_count": "Attack stages: %d",
+  "elemental.tooltip.stage_damage": "Stage %d: %s (%d%% damage)",
   "elemental.tooltip.prismatic": "Prismatic DMG",
   "elemental.resistance.prismatic": "Prismatic DMG Res: ",
   "item.abloom.prismatic_stick": "Prismatic Stick",

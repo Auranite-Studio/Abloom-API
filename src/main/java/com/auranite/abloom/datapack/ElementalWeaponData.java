@@ -293,7 +293,14 @@ public class ElementalWeaponData {
                 // Store as 0-based
                 stageList.add(new WeaponStage(stageKeyNumber - 1, stageElement, accumMultiplier, damageMultiplier));
             } catch (NumberFormatException e) {
-                AbloomMod.LOGGER.warn("Invalid stage key '{}' in stages object, skipping", stageKey);
+                // These weapon-level fields are supported inside the legacy stages object
+                // format as well; they are metadata, not malformed attack stages.
+                if (!stageKey.equals("base_element")
+                        && !stageKey.equals("crit_chance")
+                        && !stageKey.equals("crit_damage")
+                        && !stageKey.equals("resonance_frequency")) {
+                    AbloomMod.LOGGER.warn("Invalid stage key '{}' in stages object, skipping", stageKey);
+                }
             }
         }
 

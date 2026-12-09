@@ -27,9 +27,12 @@ public class ElementalWeaponRegistry {
 
 	// Stage tracking: maps weapon item location to list of stage data
 	private static final Map<ResourceLocation, List<StageData>> WEAPON_STAGES = new WeakHashMap<>();
+	private static final Map<ResourceLocation, WeaponData> DATAPACK_WEAPON_DATA = new ConcurrentHashMap<>();
+	private static final Map<ResourceLocation, List<StageData>> DATAPACK_WEAPON_STAGES = new ConcurrentHashMap<>();
 
 	// Base element tracking for multi-stage weapons (used for tooltip display)
 	private static final Map<ResourceLocation, IElementalType> WEAPON_BASE_ELEMENTS = new WeakHashMap<>();
+	private static final Map<ResourceLocation, IElementalType> DATAPACK_WEAPON_BASE_ELEMENTS = new ConcurrentHashMap<>();
 
 	// Cooldown tracking: tracks last attack time for each (attacker, target) pair
 	private static final Map<String, Long> STAGE_COOLDOWN_TRACKER = new ConcurrentHashMap<>();
@@ -85,6 +88,7 @@ public class ElementalWeaponRegistry {
 
 	public static void registerBuiltinWeapon(ResourceLocation itemLocation, IElementalType type, float accumulationMultiplier, float critChance, float critDamage, float resonanceFrequency) {
 		if (itemLocation == null || type == null) return;
+		if (DATAPACK_WEAPON_DATA.containsKey(itemLocation)) return;
 
 		// Check for conflicts
 		if (BUILTIN_REGISTRATIONS.contains(itemLocation)) {
@@ -104,6 +108,51 @@ public class ElementalWeaponRegistry {
 		} else {
 			AbloomMod.LOGGER.warn("Item not found for builtin registration: {}", itemLocation);
 		}
+	}
+
+	/** Replaces a single-element weapon definition contributed by the active datapack set. */
+	public static void registerDatapackWeapon(ResourceLocation itemLocation, IElementalType type,
+			float accumulationMultiplier, float critChance, float critDamage, float resonanceFrequency) {
+		if (itemLocation == null || type == null) return;
+		DATAPACK_WEAPON_STAGES.remove(itemLocation);
+		DATAPACK_WEAPON_DATA.put(itemLocation, new WeaponData(type, Math.max(0f, accumulationMultiplier),
+				critChance, critDamage, resonanceFrequency));
+		DATAPACK_WEAPON_BASE_ELEMENTS.put(itemLocation, type);
+	}
+
+	/** Removes all data for one item before applying a higher-priority datapack override. */
+	public static void removeDatapackWeapon(ResourceLocation itemLocation) {
+		if (itemLocation == null) return;
+		DATAPACK_WEAPON_DATA.remove(itemLocation);
+		DATAPACK_WEAPON_STAGES.remove(itemLocation);
+		DATAPACK_WEAPON_BASE_ELEMENTS.remove(itemLocation);
+	}
+
+	/** Registers one stage of a datapack-defined weapon. */
+	public static void registerDatapackWeaponWithStage(ResourceLocation itemLocation, int stageNumber,
+			IElementalType stageElement, float stageAccumulation, float stageDamageMultiplier,
+			float critChance, float critDamage, float resonanceFrequency) {
+		if (itemLocation == null || stageElement == null || stageNumber < 0
+				|| stageNumber >= ElementalWeaponData.MAX_STAGES) return;
+
+		List<StageData> stages = DATAPACK_WEAPON_STAGES.computeIfAbsent(itemLocation,
+				key -> new java.util.concurrent.CopyOnWriteArrayList<>());
+		synchronized (stages) {
+			stages.removeIf(stage -> stage.stageNumber() == stageNumber);
+			stages.add(new StageData(stageNumber, stageElement, stageAccumulation, stageDamageMultiplier));
+			stages.sort((left, right) -> Integer.compare(left.stageNumber(), right.stageNumber()));
+			StageData first = stages.get(0);
+			DATAPACK_WEAPON_DATA.put(itemLocation, new WeaponData(first.element(),
+					Math.max(0f, first.accumulation()), critChance, critDamage, resonanceFrequency));
+			DATAPACK_WEAPON_BASE_ELEMENTS.putIfAbsent(itemLocation, first.element());
+		}
+	}
+
+	/** Removes definitions from the previous datapack reload without touching Java registrations. */
+	public static void clearDatapackRegistrations() {
+		DATAPACK_WEAPON_DATA.clear();
+		DATAPACK_WEAPON_STAGES.clear();
+		DATAPACK_WEAPON_BASE_ELEMENTS.clear();
 	}
 
 	/**
@@ -140,6 +189,7 @@ public class ElementalWeaponRegistry {
 			IElementalType stageElement, float stageAccumulation, float stageDamageMultiplier,
 			float critChance, float critDamage, float resonanceFrequency) {
 		if (itemLocation == null || stageElement == null) return;
+		if (DATAPACK_WEAPON_DATA.containsKey(itemLocation)) return;
 		if (stageNumber < 0 || stageNumber >= ElementalWeaponData.MAX_STAGES) {
 			AbloomMod.LOGGER.warn("Invalid stage number {} for weapon {}, must be 0-{}",
 					stageNumber, itemLocation, ElementalWeaponData.MAX_STAGES - 1);
@@ -201,6 +251,12 @@ public class ElementalWeaponRegistry {
 	 * Check if a weapon has stage-based attacks.
 	 */
 	public static boolean hasStages(ResourceLocation itemLocation) {
+		if (DATAPACK_WEAPON_DATA.containsKey(itemLocation)) {
+			List<StageData> datapackStages = DATAPACK_WEAPON_STAGES.get(itemLocation);
+			return datapackStages != null && !datapackStages.isEmpty();
+		}
+		List<StageData> datapackStages = DATAPACK_WEAPON_STAGES.get(itemLocation);
+		if (datapackStages != null) return !datapackStages.isEmpty();
 		return WEAPON_STAGES.containsKey(itemLocation) && !WEAPON_STAGES.get(itemLocation).isEmpty();
 	}
 
@@ -213,10 +269,17 @@ public class ElementalWeaponRegistry {
 		}
 	}
 
+	/** Sets the tooltip/base element for a datapack-defined weapon. */
+	public static void setDatapackBaseElement(ResourceLocation itemLocation, IElementalType baseElement) {
+		if (itemLocation != null && baseElement != null) DATAPACK_WEAPON_BASE_ELEMENTS.put(itemLocation, baseElement);
+	}
+
 	/**
 	 * Get the base element for a multi-stage weapon.
 	 */
 	public static IElementalType getBaseElement(ResourceLocation itemLocation) {
+		IElementalType datapackResult = DATAPACK_WEAPON_BASE_ELEMENTS.get(itemLocation);
+		if (datapackResult != null) return datapackResult;
 		IElementalType result = WEAPON_BASE_ELEMENTS.get(itemLocation);
 		if (result != null) {
 			return result;
@@ -235,8 +298,14 @@ public class ElementalWeaponRegistry {
 	 * Get the list of stages for a weapon.
 	 */
 	public static List<StageData> getStages(ResourceLocation itemLocation) {
+		if (DATAPACK_WEAPON_DATA.containsKey(itemLocation)) {
+			List<StageData> datapackStages = DATAPACK_WEAPON_STAGES.get(itemLocation);
+			return datapackStages != null ? List.copyOf(datapackStages) : Collections.emptyList();
+		}
+		List<StageData> datapackStages = DATAPACK_WEAPON_STAGES.get(itemLocation);
+		if (datapackStages != null) return List.copyOf(datapackStages);
 		List<StageData> stages = WEAPON_STAGES.get(itemLocation);
-		return stages != null ? Collections.unmodifiableList(stages) : Collections.emptyList();
+		return stages != null ? List.copyOf(stages) : Collections.emptyList();
 	}
 
 	/**
@@ -272,12 +341,30 @@ public class ElementalWeaponRegistry {
 
 	public static WeaponData getWeaponData(ItemStack stack) {
 		if (stack == null || stack.isEmpty()) return null;
-		return WEAPON_DATA.get(stack.getItem());
+		ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+		WeaponData datapackData = DATAPACK_WEAPON_DATA.get(itemId);
+		return datapackData != null ? datapackData : WEAPON_DATA.get(stack.getItem());
+	}
+
+	/** True only when an actual datapack or API registration exists for this item. */
+	public static boolean hasWeaponData(ItemStack stack) {
+		if (stack == null || stack.isEmpty()) return false;
+		ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+		return DATAPACK_WEAPON_DATA.containsKey(itemId)
+				|| WEAPON_DATA.containsKey(stack.getItem())
+				|| hasStages(itemId);
+	}
+
+	/** Returns a type only for a registered weapon; unlike getElementType, does not default to PHYSICAL. */
+	public static IElementalType getRegisteredElementType(ItemStack stack) {
+		WeaponData data = getWeaponData(stack);
+		return data != null ? data.type() : null;
 	}
 
 	public static WeaponData getWeaponDataById(ResourceLocation itemLocation) {
 		if (itemLocation == null) return null;
-		return WEAPON_DATA_BY_ID.get(itemLocation);
+		WeaponData datapackData = DATAPACK_WEAPON_DATA.get(itemLocation);
+		return datapackData != null ? datapackData : WEAPON_DATA_BY_ID.get(itemLocation);
 	}
 
 	public static IElementalType getElementType(ItemStack stack) {
@@ -324,7 +411,7 @@ public class ElementalWeaponRegistry {
 	}
 
 	public static boolean isBuiltinRegistered(ResourceLocation itemLocation) {
-		return BUILTIN_REGISTRATIONS.contains(itemLocation);
+		return BUILTIN_REGISTRATIONS.contains(itemLocation) || DATAPACK_WEAPON_DATA.containsKey(itemLocation);
 	}
 
 	public static float getAccumulationMultiplier(ItemStack stack) {
@@ -356,10 +443,13 @@ public class ElementalWeaponRegistry {
 		BUILTIN_REGISTRATIONS.clear();
 		WEAPON_STAGES.clear();
 		WEAPON_BASE_ELEMENTS.clear();
+		clearDatapackRegistrations();
 	}
 
 	public static int getRegisteredCount() {
-		return WEAPON_DATA.size();
+		Set<ResourceLocation> itemIds = new HashSet<>(WEAPON_DATA_BY_ID.keySet());
+		itemIds.addAll(DATAPACK_WEAPON_DATA.keySet());
+		return itemIds.size();
 	}
 
 	public record WeaponData(IElementalType type, float accumulationMultiplier, float critChance, float critDamage, float resonanceFrequency) {

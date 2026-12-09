@@ -2,10 +2,13 @@ package com.auranite.abloom;
 
 import com.auranite.abloom.config.AbloomConfig;
 import com.auranite.abloom.client.ClientEventHandler;
-import com.auranite.abloom.datapack.ElementalWeaponProvider;
+import com.auranite.abloom.datapack.AbloomDataReloadListener;
 import com.auranite.abloom.datapack.ArmorResistanceProvider;
+import com.auranite.abloom.datapack.CustomElementProvider;
+import com.auranite.abloom.datapack.ElementalWeaponProvider;
 import com.auranite.abloom.network.ClientEntityEffectsStorage;
 import com.auranite.abloom.network.EffectDisplayNetworking;
+import com.auranite.abloom.network.SyncAbloomDataMessage;
 import com.auranite.abloom.util.TauntTargetGoal;
 import com.auranite.abloom.handler.ElementDamageHandler;
 import com.auranite.abloom.init.*;
@@ -13,7 +16,6 @@ import com.auranite.abloom.network.SpawnDamageNumberPacket;
 import com.auranite.abloom.network.SpawnStatusTextPacket;
 import com.auranite.abloom.registries.ElementResistanceRegistry;
 import com.auranite.abloom.registries.ElementalProjectileRegistry;
-import com.auranite.abloom.registries.CustomElementRegistry;
 import com.auranite.abloom.util.*;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -22,6 +24,8 @@ import net.minecraft.world.entity.MobCategory;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import org.apache.logging.log4j.Logger;
@@ -32,6 +36,7 @@ import net.neoforged.neoforge.network.handling.IPayloadHandler;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.fml.util.thread.SidedThreadGroups;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLLoader;
@@ -84,8 +89,16 @@ public class AbloomMod {
         NeoForge.EVENT_BUS.register(com.auranite.abloom.handler.ElementDamageHandler.class);
         ElementalProjectileRegistry.register(modEventBus);
         modEventBus.addListener(AbloomModElementalProjectiles::onCommonSetup);
-        modEventBus.addListener(this::onClientSetup);
         modEventBus.addListener(this::setup);
+        modEventBus.addListener(this::onClientSetup);
+    }
+
+    private void setup(final FMLCommonSetupEvent event) {
+        event.enqueueWork(() -> {
+            CustomElementProvider.loadFromResources();
+            ElementalWeaponProvider.loadFromResources();
+            ArmorResistanceProvider.loadFromResources();
+        });
     }
     
     private void onClientSetup(final FMLClientSetupEvent event) {
@@ -120,27 +133,6 @@ public class AbloomMod {
                 packet.text(),
                 packet.color()
             );
-        });
-    }
-
-    private void setup(final FMLCommonSetupEvent event) {
-        event.enqueueWork(() -> {
-            // Load custom elemental types from datapacks (must be done first)
-            AbloomMod.LOGGER.info("Loading custom elemental types from datapacks...");
-            CustomElementRegistry.loadFromDatapacks();
-            AbloomMod.LOGGER.info("Custom elemental types loading complete");
-            
-            // Load elemental weapons datapack
-            AbloomMod.LOGGER.info("Loading elemental weapons datapack...");
-            ElementalWeaponProvider.loadFromResources();
-            AbloomMod.LOGGER.info("Elemental weapons datapack loaded");
-            
-            // Load armor resistances datapack
-            AbloomMod.LOGGER.info("Loading armor resistances datapack...");
-            ArmorResistanceProvider.loadFromResources();
-            AbloomMod.LOGGER.info("Armor resistances datapack loaded");
-            
-            AbloomMod.LOGGER.info("Datapack loading complete");
         });
     }
 
@@ -181,6 +173,24 @@ public class AbloomMod {
     @SubscribeEvent
     public void onPlayerLoggedOut(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
         ClientEntityEffectsStorage.clearAll();
+    }
+
+    @SubscribeEvent
+    public void onAddReloadListeners(AddReloadListenerEvent event) {
+        event.addListener(new AbloomDataReloadListener());
+    }
+
+    @SubscribeEvent
+    public void onTagsUpdated(TagsUpdatedEvent event) {
+        if (!event.shouldUpdateStaticData()) return;
+        ElementResistanceRegistry.init(event.getRegistryAccess());
+    }
+
+    @SubscribeEvent
+    public void onPlayerLoggedIn(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+            PacketDistributor.sendToPlayer(player, SyncAbloomDataMessage.getActive());
+        }
     }
 
     @SubscribeEvent

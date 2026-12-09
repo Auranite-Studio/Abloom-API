@@ -80,12 +80,14 @@ public record CustomElementData(
         return elementId.getPath().toUpperCase(java.util.Locale.ROOT);
     }
 
-    /**
-     * Returns the damage type ID path (without namespace).
-     * Used as the damageTypeId for CustomElementType (e.g., "custom_element_dmg").
-     */
+    /** Returns a stable, namespace-qualified key for use inside Abloom's registries. */
+    public String getRegistryName() {
+        return ElementType.customTypeKey(elementId);
+    }
+
+    /** Returns the namespaced damage type ID generated for this element. */
     public String getDamageTypeId() {
-        return elementId.getPath() + "_dmg";
+        return elementId.getNamespace() + ":" + elementId.getPath() + "_dmg";
     }
 
     /**
@@ -98,7 +100,9 @@ public record CustomElementData(
             String[] parts = elementTranslationKey.split("\\.");
             if (parts.length >= 3) {
                 String rawName = parts[2];
-                return Character.toUpperCase(rawName.charAt(0)) + rawName.substring(1);
+                if (!rawName.isEmpty()) {
+                    return Character.toUpperCase(rawName.charAt(0)) + rawName.substring(1);
+                }
             }
         }
         return getElementName().toLowerCase(java.util.Locale.ROOT);

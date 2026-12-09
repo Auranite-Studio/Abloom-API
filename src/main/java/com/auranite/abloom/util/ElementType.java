@@ -51,7 +51,7 @@ public enum ElementType implements IElementalType {
     // ==================== End IElementalType ====================
 
     public String getFullDamageTypeId() {
-        return "power:" + damageTypeId;
+        return "abloom:" + damageTypeId;
     }
 
     // ==================== Custom Element Type Support ====================
@@ -93,6 +93,16 @@ public enum ElementType implements IElementalType {
             return "PRISMATIC".equalsIgnoreCase(baseElement);
         }
 
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof CustomElementType custom && name.equals(custom.name);
+        }
+
+        @Override
+        public int hashCode() {
+            return name.hashCode();
+        }
+
         /**
          * Returns the raw resonance translation key for use with Component.translatable().
          */
@@ -106,6 +116,27 @@ public enum ElementType implements IElementalType {
     private static final ConcurrentHashMap<String, CustomElementType> CUSTOM_TYPES_BY_NAME = new ConcurrentHashMap<>();
     /** Thread-safe registry mapping damage type ID -> custom type. */
     private static final ConcurrentHashMap<String, CustomElementType> CUSTOM_TYPES_BY_DAMAGE_ID = new ConcurrentHashMap<>();
+    private static final Set<String> DATAPACK_CUSTOM_TYPE_NAMES = ConcurrentHashMap.newKeySet();
+
+    /** Builds an injective enum-style key from a namespaced custom element ID. */
+    public static String customTypeKey(ResourceLocation id) {
+        if (id == null) throw new IllegalArgumentException("Custom element ID must not be null");
+        return "CUSTOM__" + encodeCustomNamePart(id.getNamespace()) + "__" + encodeCustomNamePart(id.getPath());
+    }
+
+    private static String encodeCustomNamePart(String value) {
+        final char[] hex = "0123456789ABCDEF".toCharArray();
+        StringBuilder encoded = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char ch = Character.toLowerCase(value.charAt(i));
+            if (ch >= 'a' && ch <= 'z' || ch >= '0' && ch <= '9') {
+                encoded.append(Character.toUpperCase(ch));
+            } else {
+                encoded.append('_').append(hex[(ch >>> 4) & 0xF]).append(hex[ch & 0xF]);
+            }
+        }
+        return encoded.toString();
+    }
 
     /**
      * Registers a custom element type that can be referenced by name or damage type ID.
@@ -140,7 +171,13 @@ public enum ElementType implements IElementalType {
         if (!normalizedName.matches("[A-Z][A-Z0-9_]*")) {
             throw new IllegalArgumentException("Invalid element type name (must start with letter, contain only A-Z, 0-9, _): " + normalizedName);
         }
-        if (!damageTypeId.matches("[a-z0-9/._-]+")) {
+        String normalizedDamageTypeId = damageTypeId;
+        if (damageTypeId.contains(":")) {
+            ResourceLocation parsedDamageTypeId = ResourceLocation.tryParse(damageTypeId);
+            if (parsedDamageTypeId == null || !parsedDamageTypeId.toString().equals(damageTypeId)) {
+                throw new IllegalArgumentException("Invalid namespaced damage type ID: " + damageTypeId);
+            }
+        } else if (!damageTypeId.matches("[a-z0-9/._-]+")) {
             throw new IllegalArgumentException("Invalid damage type ID (must contain only lowercase letters, numbers, /, ., _, -): " + damageTypeId);
         }
 
@@ -148,18 +185,42 @@ public enum ElementType implements IElementalType {
             AbloomMod.LOGGER.warn("Custom element type '{}' already registered, skipping", normalizedName);
             return false;
         }
-        if (CUSTOM_TYPES_BY_DAMAGE_ID.containsKey(damageTypeId)) {
-            AbloomMod.LOGGER.warn("Custom element type with damage ID '{}' already registered, skipping", damageTypeId);
+        if (CUSTOM_TYPES_BY_DAMAGE_ID.containsKey(normalizedDamageTypeId)) {
+            AbloomMod.LOGGER.warn("Custom element type with damage ID '{}' already registered, skipping", normalizedDamageTypeId);
             return false;
         }
 
-        CustomElementType customType = new CustomElementType(normalizedName, damageTypeId, displayName,
+        CustomElementType customType = new CustomElementType(normalizedName, normalizedDamageTypeId, displayName,
                 rawElementTranslationKey, rawResonanceTranslationKey, baseElement);
         CUSTOM_TYPES_BY_NAME.put(normalizedName, customType);
-        CUSTOM_TYPES_BY_DAMAGE_ID.put(damageTypeId, customType);
+        CUSTOM_TYPES_BY_DAMAGE_ID.put(normalizedDamageTypeId, customType);
 
-        AbloomMod.LOGGER.info("Registered custom element type '{}' (damage ID: '{}')", normalizedName, damageTypeId);
+        AbloomMod.LOGGER.info("Registered custom element type '{}' (damage ID: '{}')", normalizedName, normalizedDamageTypeId);
         return true;
+    }
+
+    /** Registers a custom element loaded from the active datapack set. */
+    public static boolean registerDatapackCustomElementType(String name, String damageTypeId, String displayName,
+            @org.jetbrains.annotations.Nullable String rawElementTranslationKey,
+            @org.jetbrains.annotations.Nullable String rawResonanceTranslationKey,
+            @org.jetbrains.annotations.Nullable String baseElement) {
+        boolean registered = registerCustomElementType(name, damageTypeId, displayName,
+                rawElementTranslationKey, rawResonanceTranslationKey, baseElement);
+        if (registered) {
+            DATAPACK_CUSTOM_TYPE_NAMES.add(name);
+        }
+        return registered;
+    }
+
+    /** Removes only custom types contributed by the previous datapack reload. */
+    public static void clearDatapackCustomElementTypes() {
+        for (String name : DATAPACK_CUSTOM_TYPE_NAMES) {
+            CustomElementType removed = CUSTOM_TYPES_BY_NAME.remove(name);
+            if (removed != null) {
+                CUSTOM_TYPES_BY_DAMAGE_ID.remove(removed.damageTypeId(), removed);
+            }
+        }
+        DATAPACK_CUSTOM_TYPE_NAMES.clear();
     }
 
     /**
@@ -179,26 +240,64 @@ public enum ElementType implements IElementalType {
     /** Looks up a custom element type by its name. */
     public static Optional<CustomElementType> getCustomTypeByName(String name) {
         if (name == null || name.isEmpty()) return Optional.empty();
-        return Optional.ofNullable(CUSTOM_TYPES_BY_NAME.get(name.toUpperCase(java.util.Locale.ROOT)));
+        String normalized = name.toUpperCase(java.util.Locale.ROOT);
+        if (name.contains(":")) {
+            ResourceLocation id = ResourceLocation.tryParse(name.toLowerCase(java.util.Locale.ROOT));
+            return id == null ? Optional.empty() : Optional.ofNullable(CUSTOM_TYPES_BY_NAME.get(customTypeKey(id)));
+        }
+
+        CustomElementType exact = CUSTOM_TYPES_BY_NAME.get(normalized);
+        if (exact != null) return Optional.of(exact);
+
+        String pathAlias = normalized;
+        if (normalized.contains("__")) {
+            pathAlias = normalized.substring(normalized.lastIndexOf("__") + 2);
+        }
+        String encodedAlias = encodeCustomNamePart(pathAlias);
+        String suffix = "__" + encodedAlias;
+        CustomElementType match = null;
+        for (CustomElementType candidate : CUSTOM_TYPES_BY_NAME.values()) {
+            if (candidate.name().equals(encodedAlias) || candidate.name().endsWith(suffix)) {
+                if (match != null && !match.name().equals(candidate.name())) {
+                    return Optional.empty();
+                }
+                match = candidate;
+            }
+        }
+        return Optional.ofNullable(match);
     }
 
     /** Looks up a custom element type by its damage type ID. */
     public static Optional<CustomElementType> getCustomTypeByDamageId(String damageTypeId) {
         if (damageTypeId == null || damageTypeId.isEmpty()) return Optional.empty();
-        String cleanId = damageTypeId.contains(":") ? damageTypeId.substring(damageTypeId.indexOf(":") + 1) : damageTypeId;
-        return Optional.ofNullable(CUSTOM_TYPES_BY_DAMAGE_ID.get(cleanId));
+        String normalized = damageTypeId.toLowerCase(java.util.Locale.ROOT);
+        CustomElementType exact = CUSTOM_TYPES_BY_DAMAGE_ID.get(normalized);
+        if (exact != null) return Optional.of(exact);
+
+        String path = normalized.contains(":") ? normalized.substring(normalized.indexOf(':') + 1) : normalized;
+        CustomElementType match = null;
+        for (CustomElementType candidate : CUSTOM_TYPES_BY_NAME.values()) {
+            String candidatePath = candidate.damageTypeId().contains(":")
+                    ? candidate.damageTypeId().substring(candidate.damageTypeId().indexOf(':') + 1)
+                    : candidate.damageTypeId();
+            if (candidatePath.equals(path)) {
+                if (match != null && !match.name().equals(candidate.name())) {
+                    return Optional.empty();
+                }
+                match = candidate;
+            }
+        }
+        return Optional.ofNullable(match);
     }
 
     /** Checks if a custom element type with the given name exists. */
     public static boolean hasCustomType(String name) {
-        return CUSTOM_TYPES_BY_NAME.containsKey(name.toUpperCase(java.util.Locale.ROOT));
+        return name != null && getCustomTypeByName(name).isPresent();
     }
 
     /** Checks if a custom element type with the given damage type ID exists. */
     public static boolean hasCustomTypeByDamageId(String damageTypeId) {
-        if (damageTypeId == null || damageTypeId.isEmpty()) return false;
-        String cleanId = damageTypeId.contains(":") ? damageTypeId.substring(damageTypeId.indexOf(":") + 1) : damageTypeId;
-        return CUSTOM_TYPES_BY_DAMAGE_ID.containsKey(cleanId);
+        return getCustomTypeByDamageId(damageTypeId).isPresent();
     }
 
     /** Returns an unmodifiable set of all registered custom element type names. */
@@ -220,6 +319,7 @@ public enum ElementType implements IElementalType {
     public static void clearCustomTypes() {
         CUSTOM_TYPES_BY_NAME.clear();
         CUSTOM_TYPES_BY_DAMAGE_ID.clear();
+        DATAPACK_CUSTOM_TYPE_NAMES.clear();
         AbloomMod.LOGGER.info("Cleared all custom element types");
     }
 
@@ -245,6 +345,9 @@ public enum ElementType implements IElementalType {
     public static Optional<ElementType> fromDamageTypeId(String id) {
         if (id == null) return Optional.empty();
 
+        if (id.contains(":") && !id.substring(0, id.indexOf(':')).equals("abloom")) {
+            return Optional.empty();
+        }
         String cleanId = id.contains(":") ? id.substring(id.indexOf(":") + 1) : id;
 
         return Arrays.stream(values())

@@ -4,6 +4,7 @@ import com.auranite.abloom.AbloomMod;
 import com.auranite.abloom.registries.CustomElementRegistry;
 import com.auranite.abloom.util.ElementType;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.resources.ResourceLocation;
@@ -15,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
+import java.util.Map;
 
 /**
  * Loads custom elemental type definitions from datapack JSON files.
@@ -53,6 +55,7 @@ public class CustomElementProvider {
      * Should be called during mod initialization.
      */
     public static void loadFromResources() {
+        CustomElementRegistry.clearDatapackElements();
         var modList = ModList.get();
         AtomicInteger totalLoadedCount = new AtomicInteger();
 
@@ -101,6 +104,22 @@ public class CustomElementProvider {
         AbloomMod.LOGGER.info("Total: Loaded {} custom element types from all mods", totalLoadedCount.get());
     }
 
+    /** Loads custom element definitions from the active server datapack resource manager. */
+    public static void loadFromJsonResources(Map<ResourceLocation, JsonElement> resources) {
+        java.util.List<CustomElementData> definitions = new java.util.ArrayList<>();
+        if (resources != null) {
+            resources.forEach((id, json) -> {
+                try {
+                    definitions.add(CustomElementData.fromJson(json.getAsJsonObject()));
+                } catch (Exception e) {
+                    AbloomMod.LOGGER.error("Failed to parse custom element resource {}", id, e);
+                }
+            });
+        }
+        CustomElementRegistry.replaceDatapackElements(definitions);
+        AbloomMod.LOGGER.info("Loaded {} custom element types from active datapacks", definitions.size());
+    }
+
     private static void loadElementFromJson(String sourcePath, String jsonContent, AtomicInteger loadedCount, String modId) {
         try {
             JsonObject jsonObject = JsonParser.parseString(jsonContent).getAsJsonObject();
@@ -114,11 +133,11 @@ public class CustomElementProvider {
             }
 
             // Generate enum-style name and damage type ID
-            String elementName = elementData.getElementName();
+            String elementName = elementData.getRegistryName();
             String damageTypeId = elementData.getDamageTypeId();
 
             // Register the custom element type
-            boolean registered = ElementType.registerCustomElementType(
+            boolean registered = ElementType.registerDatapackCustomElementType(
                     elementName,
                     damageTypeId,
                     elementData.getDisplayName(),
@@ -134,7 +153,7 @@ public class CustomElementProvider {
             }
 
             // Register element data with CustomElementRegistry for runtime lookup
-            CustomElementRegistry.register(elementData);
+            CustomElementRegistry.registerDatapack(elementData);
 
             // Register override damage types if present
             ResourceLocation[] overrideDamageTypes = elementData.overrideDamageTypes();

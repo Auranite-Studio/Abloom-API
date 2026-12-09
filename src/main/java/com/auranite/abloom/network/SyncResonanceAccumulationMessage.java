@@ -26,6 +26,7 @@ public record SyncResonanceAccumulationMessage(
         int entityId,
         Map<IElementalType, Integer> points
 ) implements CustomPacketPayload {
+    private static final int MAX_SYNCED_ELEMENTS = 256;
 
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(AbloomMod.MODID, "sync_resonance_accumulation");
     public static final Type<SyncResonanceAccumulationMessage> TYPE = new Type<>(ID);
@@ -38,6 +39,9 @@ public record SyncResonanceAccumulationMessage(
 
     private static Map<IElementalType, Integer> readPoints(FriendlyByteBuf buf) {
         int size = buf.readInt();
+        if (size < 0 || size > MAX_SYNCED_ELEMENTS) {
+            throw new IllegalArgumentException("Invalid synchronized element count: " + size);
+        }
         Map<IElementalType, Integer> map = new HashMap<>();
         for (int i = 0; i < size; i++) {
             String typeName = buf.readUtf();

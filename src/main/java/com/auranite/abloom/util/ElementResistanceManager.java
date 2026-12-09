@@ -27,6 +27,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ElementResistanceManager {
 
 	private static final Map<EntityType<?>, Map<IElementalType, Resistance>> ENTITY_RESISTANCES = new ConcurrentHashMap<>();
+	private static final Map<EntityType<?>, Map<IElementalType, Resistance>> TAG_RESISTANCES = new ConcurrentHashMap<>();
 	private static final Map<EntityType<?>, Boolean> TAG_CHECKED_ENTITIES = new ConcurrentHashMap<>();
 
 	private ElementResistanceManager() {}
@@ -44,6 +45,10 @@ public class ElementResistanceManager {
 				entityType, k -> new HashMap<>()
 		);
 		existing.putAll(resistanceMap);
+	}
+
+	private static void registerTagResistance(EntityType<?> entityType, IElementalType elementType, Resistance resistance) {
+		TAG_RESISTANCES.computeIfAbsent(entityType, key -> new ConcurrentHashMap<>()).put(elementType, resistance);
 	}
 
 	/**
@@ -69,9 +74,7 @@ public class ElementResistanceManager {
 				EntityType<?> entityType = holder.value();
 				if (entityType == null) continue;
 
-				Map<IElementalType, Resistance> resistanceMap = ENTITY_RESISTANCES
-						.computeIfAbsent(entityType, k -> new HashMap<>());
-				resistanceMap.put(elementType, resistance);
+				registerTagResistance(entityType, elementType, resistance);
 				count++;
 			}
 			AbloomMod.LOGGER.info("Loaded {} entities from tag {} → {}", count, tag.location(), resistance);
@@ -88,7 +91,10 @@ public class ElementResistanceManager {
 		}
 		TAG_CHECKED_ENTITIES.put(entityType, true);
 
-		String elementLower = elementType.name().toLowerCase();
+		String elementLower = elementType.isCustom()
+				? com.auranite.abloom.registries.CustomElementRegistry.getData(elementType)
+						.map(data -> data.elementId().getPath()).orElse(elementType.name().toLowerCase(java.util.Locale.ROOT))
+				: elementType.name().toLowerCase(java.util.Locale.ROOT);
 
 		// Check tags from all mods, not just abloom
 		var modList = ModList.get();
@@ -97,13 +103,13 @@ public class ElementResistanceManager {
 
 			TagKey<EntityType<?>> resistTag = createTag(modid, elementLower, "resistance");
 			if (entityType.is(resistTag)) {
-				registerResistance(entityType, Map.of(elementType, Resistance.HALF_RESIST));
+				registerTagResistance(entityType, elementType, Resistance.HALF_RESIST);
 				return;
 			}
 
 			TagKey<EntityType<?>> weaknessTag = createTag(modid, elementLower, "weakness");
 			if (entityType.is(weaknessTag)) {
-				registerResistance(entityType, Map.of(elementType, Resistance.WEAKNESS));
+				registerTagResistance(entityType, elementType, Resistance.WEAKNESS);
 				return;
 			}
 		}
@@ -141,9 +147,10 @@ public class ElementResistanceManager {
 			typeMap = ENTITY_RESISTANCES.get(entityType);
 		}
 
-		if (typeMap == null) return Resistance.ZERO;
-
-		Resistance res = typeMap.get(type);
+		if (typeMap != null && typeMap.containsKey(type)) return typeMap.get(type);
+		Map<IElementalType, Resistance> tagMap = TAG_RESISTANCES.get(entityType);
+		if (tagMap == null) return Resistance.ZERO;
+		Resistance res = tagMap.get(type);
 		return res != null ? res : Resistance.ZERO;
 	}
 
@@ -240,8 +247,8 @@ public class ElementResistanceManager {
 	public static boolean hasResistanceFor(EntityType<?> entityType, IElementalType type) {
 		if (entityType == null || type == null) return false;
 		Map<IElementalType, Resistance> typeMap = ENTITY_RESISTANCES.get(entityType);
-		if (typeMap == null) return false;
-		return typeMap.containsKey(type);
+		Map<IElementalType, Resistance> tagMap = TAG_RESISTANCES.get(entityType);
+		return (typeMap != null && typeMap.containsKey(type)) || (tagMap != null && tagMap.containsKey(type));
 	}
 
 	/**
@@ -252,7 +259,8 @@ public class ElementResistanceManager {
 	public static boolean hasResistanceFor(EntityType<?> entityType) {
 		if (entityType == null) return false;
 		Map<IElementalType, Resistance> typeMap = ENTITY_RESISTANCES.get(entityType);
-		return typeMap != null && !typeMap.isEmpty();
+		Map<IElementalType, Resistance> tagMap = TAG_RESISTANCES.get(entityType);
+		return (typeMap != null && !typeMap.isEmpty()) || (tagMap != null && !tagMap.isEmpty());
 	}
 
 	/**
@@ -293,6 +301,13 @@ public class ElementResistanceManager {
 	 */
 	public static void clearAllResistances() {
 		ENTITY_RESISTANCES.clear();
+		TAG_RESISTANCES.clear();
+		TAG_CHECKED_ENTITIES.clear();
+	}
+
+	/** Clears datapack-derived values and lazy-load markers before rebinding entity tags. */
+	public static void clearTagResistances() {
+		TAG_RESISTANCES.clear();
 		TAG_CHECKED_ENTITIES.clear();
 	}
 
@@ -300,7 +315,7 @@ public class ElementResistanceManager {
 	 * Returns the number of registered entity types with resistances.
 	 */
 	public static int getRegisteredEntityCount() {
-		return ENTITY_RESISTANCES.size();
+		return (int) java.util.stream.Stream.concat(ENTITY_RESISTANCES.keySet().stream(), TAG_RESISTANCES.keySet().stream()).distinct().count();
 	}
 
 	/**
@@ -309,8 +324,12 @@ public class ElementResistanceManager {
 	public static void debugPrintRegistry() {
 		AbloomMod.LOGGER.info("=== Element Resistance Registry ===");
 		AbloomMod.LOGGER.info("Registered entities: {}", ENTITY_RESISTANCES.size());
-		for (Map.Entry<EntityType<?>, Map<IElementalType, Resistance>> entry : ENTITY_RESISTANCES.entrySet()) {
-			AbloomMod.LOGGER.info("  {} -> {}", entry.getKey(), entry.getValue());
+		java.util.Set<EntityType<?>> entityTypes = new java.util.HashSet<>(ENTITY_RESISTANCES.keySet());
+		entityTypes.addAll(TAG_RESISTANCES.keySet());
+		for (EntityType<?> entityType : entityTypes) {
+			Map<IElementalType, Resistance> values = new HashMap<>(TAG_RESISTANCES.getOrDefault(entityType, Map.of()));
+			values.putAll(ENTITY_RESISTANCES.getOrDefault(entityType, Map.of()));
+			AbloomMod.LOGGER.info("  {} -> {}", entityType, values);
 		}
 	}
 
