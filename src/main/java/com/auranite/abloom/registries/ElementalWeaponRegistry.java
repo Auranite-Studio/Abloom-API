@@ -537,6 +537,7 @@ public class ElementalWeaponRegistry {
 	 * Clean up old cooldown entries for specified entity.
 	 */
 	public static void cleanupEntityCooldowns(LivingEntity entity) {
-		STAGE_COOLDOWN_TRACKER.keySet().removeIf(key -> key.contains("_" + entity.getId() + "_"));
+		String entityId = Integer.toString(entity.getId());
+		STAGE_COOLDOWN_TRACKER.keySet().removeIf(key -> key.startsWith(entityId + "_") || key.endsWith("_" + entityId));
 	}
 }
