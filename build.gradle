@@ -3,6 +3,11 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.107'
 }
 
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
 version = '1.0.0-beta.40+1.21.1-neoforge'
 base.archivesName = "Abloom-API"
 
@@ -31,8 +36,17 @@ neoForge {
             sourceSet sourceSets.main
         }
     }
+
+    unitTest {
+        enable()
+        testedMod = mods.mcreator
+    }
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
 }
