@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Abloom API guide for Minecraft 1.21.1 and NeoForge: installation, elemental damage, resonance, datapacks, and the Java API.">
+  <title>Abloom API — User Guide</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f6f2; --surface: #fff; --surface-alt: #eef1ec; --text: #24302c;
+      --muted: #57665e; --accent: #17664a; --accent-soft: #e2efe7; --border: #d7dfd7;
+      --code-bg: #17251f; --code-text: #e0eee5; --note: #8a5413; --note-bg: #fff5e4;
+      --shadow: 0 12px 36px rgb(27 51 36 / 6%);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { color-scheme: dark; --bg: #121a17; --surface: #1a2520; --surface-alt: #223129; --text: #e4ece6; --muted: #afc1b5; --accent: #9adeaf; --accent-soft: #293f31; --border: #3c5043; --code-bg: #0e1712; --code-text: #e0eee5; --note: #efc383; --note-bg: #342b1e; --shadow: none; }
+    }
+    :root[data-theme="dark"] { color-scheme: dark; --bg: #121a17; --surface: #1a2520; --surface-alt: #223129; --text: #e4ece6; --muted: #afc1b5; --accent: #9adeaf; --accent-soft: #293f31; --border: #3c5043; --code-bg: #0e1712; --code-text: #e0eee5; --note: #efc383; --note-bg: #342b1e; --shadow: none; }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.75 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    a { color: var(--accent); text-underline-offset: .2em; }
+    a:hover { text-decoration-thickness: 2px; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+    button, input { font: inherit; }
+    button { cursor: pointer; border: 1px solid var(--border); border-radius: .65rem; padding: .45rem .75rem; background: var(--surface); color: var(--text); }
+    button:hover { border-color: var(--accent); }
+    .skip { position: fixed; top: -6rem; left: 1rem; z-index: 5; padding: .8rem 1rem; background: var(--surface); }
+    .skip:focus { top: 1rem; }
+    .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 3.5rem; max-width: 1440px; margin: auto; padding: 2.5rem 3rem; }
+    .sidebar { position: sticky; top: 2rem; align-self: start; max-height: calc(100vh - 4rem); overflow-y: auto; padding: 0 .75rem 1rem 0; }
+    .brand { display: flex; align-items: center; gap: .75rem; color: var(--text); text-decoration: none; font-size: 1.2rem; font-weight: 800; letter-spacing: -.04em; }
+    .brand-icon { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: .8rem; background: var(--accent); color: var(--surface); font-size: 1.5rem; }
+    .sidebar small { display: block; color: var(--muted); margin: .6rem 0 1rem; }
+    .lang { display: flex; gap: .35rem; margin-bottom: 1rem; }
+    .lang a { border: 1px solid var(--border); border-radius: .45rem; padding: .15rem .5rem; color: var(--muted); font-size: .8rem; text-decoration: none; }
+    .lang a[aria-current="page"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+    .nav-label, .eyebrow { color: var(--accent); font-size: .76rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    .nav-label { margin: 1.35rem 0 .4rem .75rem; }
+    .toc a { display: block; border-left: 2px solid transparent; padding: .25rem .75rem; color: var(--muted); font-size: .9rem; text-decoration: none; }
+    .toc a:hover, .toc a[aria-current="location"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .tools { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: 1.5rem; }
+    main { min-width: 0; max-width: 1000px; }
+    .hero { position: relative; overflow: hidden; padding: clamp(1.5rem, 4vw, 3rem); border: 1px solid var(--border); border-radius: 1.5rem; background: var(--surface); box-shadow: var(--shadow); }
+    .hero::before { content: ""; position: absolute; inset: 0 0 auto; height: 5px; background: linear-gradient(90deg, #a2c878, #67bca3, #82b3d1, #bd9aca); }
+    h1 { margin: .7rem 0 1.2rem; font-size: clamp(2.2rem, 5vw, 3.5rem); line-height: 1.12; letter-spacing: -.055em; }
+    h1 span { display: block; color: var(--accent); }
+    .lead { max-width: 45rem; color: var(--muted); font-size: 1.08rem; }
+    .badges, .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.4rem; }
+    .badge { padding: .22rem .7rem; border: 1px solid var(--border); border-radius: 2rem; color: var(--muted); font-size: .8rem; }
+    .version { display: block; margin-top: 1rem; color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
+    .actions a { display: inline-block; padding: .45rem .8rem; border: 1px solid var(--border); border-radius: .65rem; color: var(--text); text-decoration: none; font-weight: 650; }
+    .actions a.primary { border-color: var(--accent); background: var(--accent); color: var(--surface); }
+    section { padding-top: 3.5rem; scroll-margin-top: 1rem; }
+    h2 { margin: .35rem 0 1.2rem; font-size: 1.85rem; line-height: 1.25; letter-spacing: -.035em; }
+    h3 { margin: 1.6rem 0 .65rem; font-size: 1.15rem; line-height: 1.4; }
+    p { margin: .7rem 0 1rem; }
+    ul, ol { padding-left: 1.5rem; }
+    li + li { margin-top: .4rem; }
+    code, pre { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .88em; }
+    :not(pre) > code { padding: .12rem .32rem; border-radius: .3rem; background: var(--surface-alt); overflow-wrap: anywhere; }
+    pre { margin: 0; padding: 1rem 1.2rem; overflow-x: auto; background: var(--code-bg); color: var(--code-text); line-height: 1.65; tab-size: 4; }
+    pre code { font-size: inherit; }
+    .code { overflow: hidden; margin: 1rem 0 1.2rem; border: 1px solid var(--border); border-radius: .8rem; }
+    .code-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .4rem .8rem; background: var(--surface-alt); color: var(--muted); font-size: .78rem; }
+    .code-head span { min-width: 0; overflow-wrap: anywhere; }
+    .copy { flex: 0 0 auto; padding: .12rem .45rem; font-size: .78rem; }
+    .callout { margin: 1.2rem 0; padding: .9rem 1.2rem; border-left: 3px solid var(--accent); border-radius: 0 .75rem .75rem 0; background: var(--accent-soft); }
+    .callout p { margin: .2rem 0; }
+    .callout.note { border-color: var(--note); background: var(--note-bg); }
+    .callout.note strong { color: var(--note); }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; border: 1px solid var(--border); border-radius: .8rem; background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: .89rem; line-height: 1.6; }
+    caption { padding: .8rem 1rem; color: var(--muted); text-align: left; font-size: .84rem; }
+    th, td { padding: .72rem .9rem; border-top: 1px solid var(--border); vertical-align: top; }
+    thead th { border-top: 0; background: var(--surface-alt); color: var(--muted); font-size: .8rem; font-weight: 650; }
+    tbody th { font-weight: 650; }
+    .element { white-space: nowrap; }
+    .dot { display: inline-block; width: .65rem; height: .65rem; margin-right: .4rem; border: 1px solid rgb(0 0 0 / 18%); border-radius: 50%; background: var(--c); }
+    .element code { display: block; width: fit-content; margin-top: .2rem; font-size: .76rem; }
+    .rainbow { background: linear-gradient(135deg,#fa786d,#ece79b,#7dd7c2,#9d8bce); }
+    .filter { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; margin: 1rem 0; }
+    .filter input { width: min(100%, 24rem); padding: .5rem .75rem; border: 1px solid var(--border); border-radius: .6rem; background: var(--surface); color: var(--text); }
+    .small, .muted { color: var(--muted); }
+    .small { font-size: .85rem; }
+    .steps { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem; margin: 1.2rem 0; }
+    .step { padding: 1rem; border: 1px solid var(--border); border-radius: .8rem; background: var(--surface); }
+    .step strong { display: block; color: var(--accent); font-size: 1.65rem; letter-spacing: -.05em; }
+    .step span { display: block; color: var(--muted); font-size: .85rem; }
+    .step:last-child { border-color: var(--accent); background: var(--accent-soft); }
+    .formula { padding: .9rem 1.1rem; border-radius: .7rem; background: var(--surface-alt); overflow-wrap: anywhere; }
+    details { margin: .75rem 0; padding: .85rem 1.05rem; border: 1px solid var(--border); border-radius: .8rem; background: var(--surface); }
+    summary { cursor: pointer; font-weight: 650; }
+    details[open] summary { margin-bottom: .8rem; }
+    details > :last-child { margin-bottom: .2rem; }
+    footer { margin: 3.5rem 0 1rem; padding-top: 1.5rem; border-top: 1px solid var(--border); color: var(--muted); font-size: .85rem; }
+    footer a { margin-right: 1rem; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+    [hidden] { display: none !important; }
+    @media (max-width: 1100px) { .layout { grid-template-columns: 215px minmax(0,1fr); gap: 2rem; padding: 2rem; } }
+    @media (max-width: 800px) {
+      .layout { display: block; padding: 1rem; }
+      .sidebar { position: static; max-height: none; padding: .5rem .25rem 1.4rem; }
+      .sidebar small { margin-bottom: .6rem; }
+      .toc { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .8rem; }
+      .nav-label { width: 100%; margin: .6rem 0 .15rem; }
+      .toc a { padding: .24rem .6rem; border: 1px solid var(--border); border-radius: .5rem; font-size: .82rem; }
+      .tools { margin-top: .8rem; }
+      section { padding-top: 2.5rem; }
+      h2 { font-size: 1.6rem; }
+      .steps { grid-template-columns: 1fr; }
+      .hero { border-radius: 1rem; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    @media print {
+      :root, :root[data-theme] { color-scheme: light; --bg: #fff; --surface: #fff; --surface-alt: #f1f1f1; --text: #111; --muted: #333; --accent: #195237; --accent-soft: #eff6f1; --border: #bbb; --code-bg: #f4f4f4; --code-text: #111; --note: #68400c; --note-bg: #faf5eb; }
+      body { font-size: 10pt; }
+      .layout { display: block; max-width: none; padding: 0; }
+      main { max-width: none; }
+      .sidebar, .actions, .filter, .copy, .skip { display: none !important; }
+      .hero { padding: 1rem; box-shadow: none; }
+      section { padding-top: 1.5rem; }
+      .table-wrap { overflow: visible; }
+      pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+      h2, h3, summary, tr, .callout, .step { break-inside: avoid; }
+      a { color: inherit; }
+      .element-row[hidden] { display: table-row !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the guide</a>
+  <div class="layout">
+    <aside class="sidebar" aria-label="Guide navigation">
+      <a class="brand" href="#overview"><span class="brand-icon" aria-hidden="true">✳</span> Abloom API</a>
+      <small>User guide<br>Minecraft 1.21.1 · NeoForge</small>
+      <div class="lang" aria-label="Page language"><a href="guide.html" lang="ru">RU</a><a href="guide_en.html" lang="en" aria-current="page">EN</a></div>
+      <nav class="toc" aria-label="Contents">
+        <p class="nav-label">Players</p>
+        <a href="#installation">Installation</a>
+        <a href="#quick-start">First fight</a>
+        <a href="#resonance">Resonance explosion</a>
+        <a href="#elements">The 14 elements</a>
+        <a href="#interactions">Element interactions</a>
+        <a href="#weapons">Weapons and critical hits</a>
+        <a href="#resistance">Resistances and armor</a>
+        <a href="#settings">Client settings</a>
+        <p class="nav-label">Pack makers</p>
+        <a href="#datapacks">Creating a datapack</a>
+        <a href="#weapon-json">Weapon JSON</a>
+        <a href="#armor-tags">Armor and entity tags</a>
+        <a href="#custom-elements">Custom elements</a>
+        <a href="#commands">Useful commands</a>
+        <p class="nav-label">Developers</p>
+        <a href="#java-api">Java API</a>
+        <a href="#limitations">beta.40 notes</a>
+        <a href="#troubleshooting">Troubleshooting</a>
+      </nav>
+      <div class="tools">
+        <button type="button" id="theme-toggle" hidden>Change theme</button>
+        <button type="button" id="print-button" hidden>Print / PDF</button>
+      </div>
+    </aside>
+
+    <main id="main">
+      <header class="hero" id="overview">
+        <div class="eyebrow">Documentation · beta.40</div>
+        <h1>Elemental Damage<span>&amp; Resonance</span></h1>
+        <p class="lead">Abloom API adds elemental damage, resonance accumulation, effects, and entity resistances. It provides a foundation for combat-focused modpacks and other mods; weapon and armor data can be configured with datapacks, while integrations can use the Java API.</p>
+        <div class="badges" aria-label="Compatibility">
+          <span class="badge">Minecraft 1.21.1</span>
+          <span class="badge">NeoForge 21.1.215+</span>
+          <span class="badge">Java 21</span>
+          <span class="badge">Client and server</span>
+        </div>
+        <div class="actions">
+          <a class="primary" href="#quick-start">Start playing</a>
+          <a href="#datapacks">Configure a pack</a>
+          <a href="#java-api">Use the API</a>
+        </div>
+        <span class="version">This guide describes 1.0.0-beta.40+1.21.1-neoforge. Values refer to the bundled defaults; datapacks and integrations may change them.</span>
+      </header>
+
+      <section id="installation" aria-labelledby="installation-title">
+        <div class="eyebrow">01 · Setup</div>
+        <h2 id="installation-title">Installation</h2>
+        <ol>
+          <li>Create a <strong>Minecraft Java Edition 1.21.1</strong> profile with <strong>NeoForge 21.1.215 or later in the 21.1 branch</strong>. Use Java 21.</li>
+          <li>Put the Abloom API JAR built for this Minecraft version in the profile's <code>mods</code> folder.</li>
+          <li>For multiplayer, install the mod on the server and every client. Use the same Abloom API version on both sides.</li>
+          <li>Launch the game and check the mod list. A client configuration file is created on first launch.</li>
+        </ol>
+        <p>Single-player only requires installation in your game profile. For a dedicated server, put the JAR in the server's <code>mods</code> directory and datapacks in the world's <code>datapacks</code> directory.</p>
+        <div class="callout"><p><strong>Included content:</strong> 14 elemental sticks, weapon and armor data for selected vanilla items, mob resistance tags, damage numbers, and effect displays. Abloom API is primarily a library; add your own gameplay items, effects, and recipes through other mods or Minecraft datapacks.</p></div>
+      </section>
+
+      <section id="quick-start" aria-labelledby="quick-start-title">
+        <div class="eyebrow">02 · In game</div>
+        <h2 id="quick-start-title">Your first fight</h2>
+        <div class="steps">
+          <div class="step"><strong>1</strong><span>Get an elemental stick from the Abloom API creative tab or use the command below.</span></div>
+          <div class="step"><strong>2</strong><span>Hit the same target with ordinary melee attacks. Sticks are attack items; giving one does not make it a ranged staff.</span></div>
+          <div class="step"><strong>3</strong><span>Build one element's gauge to 100 to trigger a resonance explosion, amplify the threshold hit, and apply its effect.</span></div>
+        </div>
+        <div class="code"><div class="code-head"><span>Chat · requires permission to use commands</span></div><pre><code>/give @s abloom:fire_stick</code></pre></div>
+        <p>The default Fire Stick has <strong>50</strong> accumulation, <strong>50%</strong> critical chance, <strong>100%</strong> critical damage, and <strong>150</strong> resonance frequency. Against a target with no resistance or other modifiers, its Fire resonance explosion triggers on the second successful hit. The Fire resonance explosion multiplier at that frequency is <code>2.0 + 150 × 0.01 = 3.5</code>.</p>
+        <p class="small">Weakness makes a target accumulate faster; resistance and armor slow it down. Let the Minecraft attack cooldown recover when comparing individual hit damage.</p>
+      </section>
+
+      <section id="resonance" aria-labelledby="resonance-title">
+        <div class="eyebrow">03 · Core mechanic</div>
+        <h2 id="resonance-title">Accumulation and resonance explosions</h2>
+        <p>Each element has its own points on the <strong>target</strong>. Hits with the same element add to that gauge; Fire and Water points do not combine. When a gauge reaches <strong>100 points</strong>, a resonance explosion occurs.</p>
+        <div class="steps" aria-label="Example with two hits of 50 accumulation each">
+          <div class="step"><strong>0 → 50</strong><span>The first hit adds points for its element.</span></div>
+          <div class="step"><strong>50 → 100</strong><span>The second hit reaches the threshold.</span></div>
+          <div class="step"><strong>Resonance explosion → 0</strong><span>The threshold hit is amplified, its effect is applied, and that element's points are reset.</span></div>
+        </div>
+        <p><strong>Resonance explosion</strong> is the name of this mechanic: the threshold hit receives its elemental multiplier, and the target receives the corresponding effect. It does not spawn a separate entity or deal additional area-of-effect damage; the multiplier applies to the threshold hit itself. The effect can remain active while you build the next resonance explosion.</p>
+        <div class="formula"><strong>Resonance explosion multiplier</strong> = element base multiplier + total resonance frequency × 0.01</div>
+        <ul>
+          <li><strong>Accumulation</strong> sets the points contributed by a hit. Target resistance, attacker buildup, and Wetness can modify it.</li>
+          <li><strong>Resonance frequency</strong> strengthens the resonance explosion. For example, adding 60 resonance frequency adds <code>0.60</code> to the resonance explosion multiplier.</li>
+          <li><strong>Inactive gauges</strong> reset after 300 ticks without damage of that element (about 15 seconds at 20 TPS). The server checks once a second.</li>
+          <li><strong>Accumulation state</strong> is not saved to disk; do not expect points to survive a world restart.</li>
+        </ul>
+        <details><summary>How ordinary-hit accumulation is calculated</summary>
+          <p>Base accumulation defaults to 0. Wetness applies <code>1 + 0.5 × effect level</code>. A buildup attribute of <code>0.2</code> contributes a multiplier of <code>1.2</code>.</p>
+          <div class="code"><div class="code-head"><span>Ordinary event damage path</span></div><pre><code>effective accumulation = weapon or stage accumulation
+  × (1 + accumulation buildup)
+  × Wetness multiplier
+
+points = round(round((int) base accumulation + effective accumulation)
+  × max(0.001, 1 - final resistance))</code></pre></div>
+          <p>Rounding means very small values can add 0 points. The direct Java damage API applies some modifiers in a different order; see <a href="#limitations">version notes</a>.</p>
+        </details>
+      </section>
+
+      <section id="elements" aria-labelledby="elements-title">
+        <div class="eyebrow">04 · Reference</div>
+        <h2 id="elements-title">The 14 built-in elements</h2>
+        <p>Use uppercase English element names in JSON. This table shows which effect a resonance explosion applies (Prism is the exception), how long it lasts, and its multiplier. A normal resonance explosion applies a level I effect (amplifier 0). Durations are in ticks; 20 ticks equal one second at 20 TPS. Resistance changes are shown in percentage points; damage values are health points. Multipliers are the <strong>base values before resonance frequency is added</strong>.</p>
+        <div class="filter" id="filter-controls" hidden>
+          <label for="element-filter">Find an element or effect</label>
+          <input id="element-filter" type="search" placeholder="e.g. FIRE, water, armor" autocomplete="off" aria-controls="element-table">
+          <span class="small" id="element-count" role="status" aria-live="polite">Showing 14 of 14</span>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Element reference table">
+          <table id="element-table">
+            <caption>Effects applied by a normal resonance explosion. Effect IDs use the <code>abloom</code> namespace.</caption>
+            <thead><tr><th scope="col">Element</th><th scope="col">What the effect does</th><th scope="col">Duration</th><th scope="col">Resonance explosion multiplier</th></tr></thead>
+            <tbody>
+              <tr class="element-row"><th scope="row" class="element"><span class="dot" style="--c:#ff5500" aria-hidden="true"></span>Fire<code>FIRE</code></th><td><strong>Burn</strong> · <code>abloom:burn</code><br>Sets the target on fire. If it is in water, rain, or freezing, it takes 1 Fire damage every second instead of burning.</td><td>240 ticks<br>12 s</td><td>×2.00</td></tr>
+              <tr class="element-row"><th scope="row" class="element"><span class="dot" style="--c:#c0c0c0" aria-hidden="true"></span>Physical<code>PHYSICAL</code></th><td><strong>Rupture</strong> · <code>abloom:rupture</code><br>Reduces the target's armor by 20%.</td><td>240 ticks<br>12 s</td><td>×2.25</td></tr>
+              <tr class="element-row"><th scope="row" class="element"><span class="dot" style="--c:#00ffff" aria-hidden="true"></span>Wind<code>WIND</code></th><td><strong>Windswept</strong> · <code>abloom:windswept</code><br>While active, damage from any other element can trigger the corresponding shattered resonance explosion. It can trigger on the same target once every 5 seconds; the effect from that resonance lasts half as long as usual.</td><td>300 ticks<br>15 s</td><td>×2.50</td></tr>
+              <tr class="element-row"><th scope="row" class="element"><span class="dot" style="--c:#8b4513" aria-hidden="true"></span>Earth<code>EARTH</code></th><td><strong>Stun</strong> · <code>abloom:stun</code><br>While active, the target cannot attack or move.</td><td>80 ticks<br>4 s</td><td>×2.00</td></tr>
+              <tr class="element-row"><th scope="row" class="element"><span class="dot" style="--c:#0080ff" aria-hidden="true"></span>Water<code>WATER</code></th><td><strong>Wetness</strong> · <code>abloom:wetness</code><br>Increases resonance accumulation on the target: later hits add 50% more points per effect level.</td><td>300 ticks<br>15 s</td><td>×2.50</td></tr>
+              <tr class="element-row"><th scope="row" class="element"><span class="dot" style="--c:#00bfff" aria-hidden="true"></span>Ice<code>ICE</code></th><td><strong>Freeze</strong> · <code>abloom:freeze</code><br>Freezes the target. Once fully frozen, it takes 3 Ice damage every second and its movement speed is reduced by 15%.</td><td>280 ticks<br>14 s</td><td>×2.00</td></tr>
+              <tr class="element-row"><th scope="row" class="element"><span class="dot" style="--c:#ff19ff" aria-hidden="true"></span>Electric<code>ELECTRIC</code></th><td><strong>Shock</strong> · <code>abloom:shock</code><br>Reduces the target's attack speed by 40% and its outgoing damage by 40%.</td><td>280 ticks<br>14 s</td><td>×2.25</td></tr>
+              <tr class="element-row"><th scope="row" class="element"><span class="dot" style="--c:#ffff00" aria-hidden="true"></span>Energy<code>ENERGY</code></th><td><strong>Overload</strong> · <code>abloom:overload</code><br>Reduces the target's maximum health by 10% and increases the damage it takes by 40%.</td><td>280 ticks<br>14 s</td><td>×2.25</td></tr>
+              <tr class="element-row"><th scope="row" class="element"><span class="dot" style="--c:#32cd32" aria-hidden="true"></span>Natural<code>NATURAL</code></th><td><strong>Bloom</strong> · <code>abloom:bloom</code><br>Reduces the target's resistance to Natural damage by 35% and to Physical damage by 15%, and deals 1 Natural damage every second.</td><td>240 ticks<br>12 s</td><td>×2.25</td></tr>
+              <tr class="element-row"><th scope="row" class="element"><span class="dot" style="--c:#9400d3" aria-hidden="true"></span>Quantum<code>QUANTUM</code></th><td><strong>Break</strong> · <code>abloom:break</code><br>Reduces the target's armor by 100%.</td><td>80 ticks<br>4 s</td><td>×2.00</td></tr>
+              <tr class="element-row"><th scope="row" class="element"><span class="dot" style="--c:#24b3a7" aria-hidden="true"></span>Ether<code>ETHER</code></th><td><strong>Corruption</strong> · <code>abloom:corruption</code><br>Reduces the target's resistance to all types of elemental damage by 20% and deals 1 Ether damage every second.</td><td>240 ticks<br>12 s</td><td>×2.00</td></tr>
+              <tr class="element-row"><th scope="row" class="element"><span class="dot" style="--c:#fff1a5" aria-hidden="true"></span>Light<code>LIGHT</code></th><td><strong>Dispersion</strong> · <code>abloom:dispersion</code><br>The target takes 15% more damage per effect level (up to 3 levels, +45%). Each Light resonance explosion raises the effect level and refreshes its duration; further applications at level 3 keep it at level 3. The attacker receives Reflection at the matching level for 45 seconds.</td><td>300 ticks<br>15 s</td><td>×2.25</td></tr>
+              <tr class="element-row"><th scope="row" class="element"><span class="dot" style="--c:#4b0082" aria-hidden="true"></span>Shadow<code>SHADOW</code></th><td><strong>Eclipse</strong> · <code>abloom:eclipse</code><br>For 14 seconds, reduces the target's base maximum health by 10% and base armor by 15%.</td><td>280 ticks<br>14 s</td><td>×2.25</td></tr>
+              <tr class="element-row"><th scope="row" class="element"><span class="dot rainbow" aria-hidden="true"></span>Prismatic<code>PRISMATIC</code></th><td><strong>Prism</strong> · <code>abloom:prism</code> is applied to the attacker.<br>When Prismatic damage hits a target with an active resonance effect, the attacker gains the Prism effect for 40 seconds and damage converts to the matching element. Hitting a target with an active resonance refreshes the duration; if it is a different element, the conversion type also changes. Resonance points do not accumulate.</td><td>800 ticks<br>40 s</td><td>No normal accumulation</td></tr>
+              <tr id="no-matches" hidden><td colspan="4">No matches. Try a different search.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small">Each element's resonance effect is applied to the target except Prism, which is applied to the attacker. A normal Light resonance explosion also grants Reflection to the attacker. Abloom registers 21 gameplay effects; the table below describes the seven additional effects. Built-in damage IDs use <code>abloom:&lt;element&gt;_dmg</code>, for example <code>abloom:fire_dmg</code>. Stick IDs use <code>abloom:&lt;element&gt;_stick</code>, such as <code>abloom:natural_stick</code>.</p>
+        <h3>Other gameplay effects</h3>
+        <p>These effects are available to integrations and the <code>/effect</code> command, but do not trigger a resonance explosion by themselves. Descriptions below are for level I; duration depends on how the effect is applied, for example the duration set in a command.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Additional effects">
+          <table><thead><tr><th scope="col">Effect and who receives it</th><th scope="col">Level I behavior</th></tr></thead><tbody>
+            <tr><th scope="row">Critical Gain · <code>abloom:critical_gain</code><br>Effect holder</th><td>Increases critical damage by 40%.</td></tr>
+            <tr><th scope="row">Suppression · <code>abloom:suppression</code><br>Effect holder</th><td>Reduces critical damage by 30%.</td></tr>
+            <tr><th scope="row">Reinforcement · <code>abloom:reinforcement</code><br>Effect holder</th><td>Grants 6 armor points.</td></tr>
+            <tr><th scope="row">Resonance Gain · <code>abloom:resonance_gain</code><br>Effect holder</th><td>Increases resonance frequency by 60 and resonance accumulation by 20%.</td></tr>
+            <tr><th scope="row">Bleeding · <code>abloom:bleeding</code><br>Target</th><td>Reduces speed by 25%. While the target is off the ground, it takes Physical damage every second; no damage is dealt if it has 1 HP or less.</td></tr>
+            <tr><th scope="row">Taunt · <code>abloom:taunt</code><br>Taunted target</th><td>Nearby hostile and neutral mobs within 16 blocks horizontally and 4 vertically target the nearest living entity with Taunt. They scan about once per second.</td></tr>
+            <tr><th scope="row">Reflection · <code>abloom:reflection_buff</code><br>Attacker</th><td>Increases resonance accumulation by 10% per level (up to +30% at level 3). A Light resonance explosion grants this effect for 45 seconds at the level of Dispersion on the target; repeat applications refresh its duration.</td></tr>
+          </tbody></table>
+        </div>
+        <p class="small">In addition to 21 gameplay effects, the mod registers 14 helper effects for resonance icons. Effects such as <code>abloom:fire_resonance</code> are display-only placeholders; applying one directly does not trigger a Fire resonance explosion.</p>
+      </section>
+
+      <section id="interactions" aria-labelledby="interactions-title">
+        <div class="eyebrow">05 · Combos</div>
+        <h2 id="interactions-title">Element interactions</h2>
+        <h3>Water → faster accumulation</h3>
+        <p>A WATER resonance explosion applies <strong>Wetness</strong>. Subsequent hits receive +50% accumulation per effect level. At level I, a weapon with 20 base accumulation adds 30 points before resistance.</p>
+        <h3>Wind → another element's resonance</h3>
+        <p>Apply <strong>Windswept</strong>, then deal damage with an element other than <code>WIND</code>. That hit can trigger <em>shattered resonance</em> without filling its regular gauge. Its multiplier uses the new element, and the effect duration is halved. The per-target cooldown is <strong>100 ticks / 5 seconds</strong>.</p>
+        <h3>Light → Dispersion and Reflection</h3>
+        <p>Normal Light resonance explosions increase <strong>Dispersion</strong> up to level III: +15%, +30%, or +45% to the target's incoming-damage modifier. Further applications at level III refresh the duration. Each normal Light resonance explosion grants the attacker <strong>Reflection</strong> for 45 seconds at the same level as Dispersion, adding +10%, +20%, or +30% buildup.</p>
+        <h3>Prismatic → convert to a resonance element</h3>
+        <ol>
+          <li>Hit a target with Prismatic damage while it has an active resonance effect, such as Burn.</li>
+          <li>The attacker receives Prism for 40 seconds, and Prismatic damage converts to the target's active resonance element.</li>
+          <li>The attacker retains the selected element while Prism is active. Hitting a target with a different active resonance can change the conversion and refresh its duration.</li>
+        </ol>
+        <p>Pure Prismatic damage bypasses elemental resistance; after conversion, resistance for the converted element applies. Normal Prismatic hits and converted hits do not add standard resonance points. A custom element with <code>base_element: "PRISMATIC"</code> uses the same conversion mechanic.</p>
+      </section>
+
+      <section id="weapons" aria-labelledby="weapons-title">
+        <div class="eyebrow">06 · Attack stats</div>
+        <h2 id="weapons-title">Weapons, stages, and critical hits</h2>
+        <p>Item tooltips show its element, accumulation, critical chance, critical damage, resonance frequency, and stages when configured. Data can apply to an item type or to an individual <code>ItemStack</code>.</p>
+        <h3>Attack stages</h3>
+        <p>A weapon can have up to <strong>six stages</strong>. Each has its own element, accumulation, and damage fraction. For example, <code>damage_multiplier: 0.2</code> means 20% of incoming weapon damage; <code>1.0</code> means 100%.</p>
+        <ul>
+          <li>Progress is tracked separately for each <strong>attacker–target pair</strong>. Attacking a different target starts that target's own sequence.</li>
+          <li>Without a long pause, stages cycle: 1 → 2 → … → 1.</li>
+          <li>Reset delay: <code>(1 / attack speed + 1.5) × 20</code> ticks. At 1.6 attack speed, this is about 42 ticks.</li>
+          <li>After the delay, the current implementation uses stage one on the returning hit and on the following hit; the sequence then continues.</li>
+        </ul>
+        <p>Vanilla <em>Fire Aspect</em> (<code>minecraft:fire_aspect</code>) and <em>Flame</em> (<code>minecraft:flame</code>) override the element to <code>FIRE</code>. Both main and offhand are checked. The stage's accumulation and damage fraction are preserved.</p>
+        <h3>Critical hits and multi-critical hits</h3>
+        <p>Critical chance and bonus combine the attacker's attributes, weapon registration, and per-stack item data. The result is clamped to 0–200% chance and 0–1000% bonus.</p>
+        <div class="formula"><strong>Critical hit damage</strong> = damage × (1 + additional critical damage)</div>
+        <p>With <code>1.0</code> additional critical damage, a critical hit deals double damage. At <code>1.5</code> chance, a critical is guaranteed, with an additional 50% chance to double the critical result again—a multi-critical hit. Number indicators use <code>!!</code> and <code>!!!</code>.</p>
+        <div class="callout"><p><strong>Resonance criticals have separate attributes.</strong> Threshold hits use <code>abloom:resonance_crit_chance</code> and <code>abloom:resonance_crit_dmg</code>. Both default to 0; the weapon's ordinary critical stats do not carry over. Abloom disables the vanilla fall-distance critical hit.</p></div>
+        <h3>Projectiles</h3>
+        <p>Bundled mappings include Fireballs → <code>FIRE</code>; dragon fireballs and Wither skulls → <code>QUANTUM</code>; Shulker bullets and wind charges → <code>WIND</code>; llama spit and tridents → <code>WATER</code>; snowballs → <code>ICE</code>; fireworks → <code>PHYSICAL</code>. A trident has 8 base accumulation; the other listed types have 0, with a possible fallback to weapon data.</p>
+        <p class="small">Ordinary arrows are not registered in this list. Other resolution paths, such as weapon data or enchantments, may still apply, but automatic element inheritance is not guaranteed for every projectile.</p>
+      </section>
+
+      <section id="resistance" aria-labelledby="resistance-title">
+        <div class="eyebrow">07 · Defense</div>
+        <h2 id="resistance-title">Resistances, weaknesses, and armor</h2>
+        <p>Resistance reduces both <strong>elemental damage and accumulation</strong>. Weakness increases both. Bundled entity tags add <code>+0.5</code> resistance or <code>−0.5</code> weakness.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Resistance examples">
+          <table><caption>Example with 10 incoming damage and 20 accumulation, without other modifiers.</caption>
+            <thead><tr><th scope="col">Final resistance</th><th scope="col">Damage</th><th scope="col">Points</th></tr></thead>
+            <tbody><tr><th scope="row">Weakness −0.5</th><td>15</td><td>30</td></tr><tr><th scope="row">Neutral 0</th><td>10</td><td>20</td></tr><tr><th scope="row">Resistance +0.5</th><td>5</td><td>10</td></tr></tbody>
+          </table>
+        </div>
+        <p>Base entity resistance is combined with target attributes and elemental armor resistance; attacker resistance shred is subtracted. The final value is clamped to <code>[-0.99, 0.99]</code>. For each armor slot, item-component resistance and registered armor data are added; the total armor resistance is also clamped to that range.</p>
+        <p>For example, the bundled Leather Helmet gives <code>+0.02</code> Electric resistance and <code>+0.01</code> Ice resistance. Elemental resistance is a separate stat; it cannot be inferred from Minecraft's ordinary armor points alone.</p>
+        <details><summary>Examples from the bundled entity tags</summary>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Example mob resistances">
+            <table><caption>Examples only, not a complete list. Datapacks can change tag contents.</caption>
+              <thead><tr><th scope="col">Element</th><th scope="col">Resistance +0.5</th><th scope="col">Weakness −0.5</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">FIRE</th><td>Blaze, magma cube, strider</td><td>Snow golem, zombie, drowned</td></tr>
+                <tr><th scope="row">PHYSICAL</th><td>Turtle, armadillo, iron golem</td><td>Slime, phantom, vex</td></tr>
+                <tr><th scope="row">WIND</th><td>Phantom, breeze, ghast</td><td>Turtle, sniffer, ravager</td></tr>
+                <tr><th scope="row">EARTH</th><td>Shulker, iron golem, warden</td><td>Ghast, phantom, Ender Dragon</td></tr>
+                <tr><th scope="row">WATER</th><td>Guardian, axolotl, drowned</td><td>Blaze, snow golem, strider</td></tr>
+                <tr><th scope="row">ICE</th><td>Snow golem, stray, polar bear</td><td>Blaze, magma cube, breeze</td></tr>
+                <tr><th scope="row">ELECTRIC</th><td>Creeper, Enderman, breeze</td><td>Drowned, turtle, guardian</td></tr>
+                <tr><th scope="row">ENERGY</th><td>Shulker, warden, witch</td><td>Creeper, ghast</td></tr>
+                <tr><th scope="row">NATURAL</th><td>Bee, wolf, slime</td><td>Villager, zombie, skeleton</td></tr>
+                <tr><th scope="row">QUANTUM</th><td>Enderman, shulker, Wither</td><td>Villager, bat, allay</td></tr>
+                <tr><th scope="row">ETHER</th><td>Ender Dragon, Wither, pillager</td><td>Enderman, shulker, warden</td></tr>
+                <tr><th scope="row">LIGHT</th><td>Warden, Wither</td><td>Zombie, skeleton, zoglin</td></tr>
+                <tr><th scope="row">SHADOW</th><td>Warden, Wither</td><td>No bundled weakness entries</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+        <details><summary>What contributes to ordinary attack damage?</summary>
+          <div class="code"><div class="code-head"><span>Simplified formula before resonance and critical hits</span></div><pre><code>R = clamp(base resistance + target resistance modifier
+    + target all-resist modifier + armor resistance
+    - elemental shred - all-resist shred, -0.99, 0.99)
+
+D = current damage × stage damage multiplier × (1 - R)
+    × (1 + target incoming damage modifier)
+    × (1 + attacker elemental damage bonus + global damage bonus)</code></pre></div>
+          <p>At 100 accumulation points, a resonance explosion amplifies this hit and applies its effect; the relevant critical hit may then apply. This formula omits intermediate minimum-damage clamps and other mods' changes. The number over an entity reflects Abloom's calculation; later event handlers can still change the final result.</p>
+        </details>
+      </section>
+
+      <section id="settings" aria-labelledby="settings-title">
+        <div class="eyebrow">08 · Display</div>
+        <h2 id="settings-title">Client settings</h2>
+        <p>The file <code>config/abloom-client.toml</code> is in your game profile directory. These settings only affect that player's display. Close the game before editing the file, then restart it.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Effect display settings"><table><caption>TOML group: <code>["Effect Display Settings"]</code>.</caption><thead><tr><th scope="col">Key</th><th scope="col">Default</th><th scope="col">Purpose and range</th></tr></thead><tbody>
+          <tr><th scope="row"><code>render_scale</code></th><td>1.0</td><td>Effect icon scale, 0.1–2.0.</td></tr>
+          <tr><th scope="row"><code>vertical_offset</code></th><td>0.0</td><td>Vertical offset, −100–100.</td></tr>
+          <tr><th scope="row"><code>horizontal_offset</code></th><td>0.0</td><td>Horizontal offset, −5–5.</td></tr>
+          <tr><th scope="row"><code>show_self_potion</code></th><td>false</td><td>Show your own effects in the above-entity display.</td></tr>
+          <tr><th scope="row"><code>show_other_potion</code></th><td>true</td><td>Show effects on other entities.</td></tr>
+          <tr><th scope="row"><code>blink_on_low_duration</code></th><td>true</td><td>Blink an icon near the end of an effect.</td></tr>
+          <tr><th scope="row"><code>max_distance</code></th><td>64.0</td><td>Maximum icon distance, 8–128 blocks.</td></tr>
+          <tr><th scope="row"><code>max_distance_without_line_of_sight</code></th><td>0.0</td><td>Display distance without line of sight, 0–64 blocks.</td></tr>
+        </tbody></table></div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Damage display settings"><table><caption>TOML group: <code>["Damage Display Settings"]</code>.</caption><thead><tr><th scope="col">Key</th><th scope="col">Default</th><th scope="col">Purpose</th></tr></thead><tbody>
+          <tr><th scope="row"><code>enableDamageNumbers</code></th><td>true</td><td>Show damage numbers.</td></tr>
+          <tr><th scope="row"><code>enableStatusTexts</code></th><td>true</td><td>Show resonance and conversion messages.</td></tr>
+          <tr><th scope="row"><code>damageNumberSpawnRadius</code></th><td>48</td><td>Damage number spawn distance, 1–128 blocks.</td></tr>
+        </tbody></table></div>
+        <p>This version's server config spec has no balance settings. Adjust weapons, armor, elements, and tags with datapacks.</p>
+      </section>
+
+      <section id="datapacks" aria-labelledby="datapacks-title">
+        <div class="eyebrow">09 · Pack configuration</div>
+        <h2 id="datapacks-title">Create a datapack</h2>
+        <p>Use a datapack to configure an existing item or add a custom element without Java. Minecraft 1.21.1 uses <code>pack_format: 48</code>. Here, <code>my_pack</code> is a sample namespace; use lowercase letters, digits, underscores, and valid resource-location characters.</p>
+        <div class="code"><div class="code-head"><span>Folder structure: &lt;world&gt;/datapacks/abloom_tuning/</span></div><pre><code>abloom_tuning/
+├── pack.mcmeta
+└── data/
+    ├── my_pack/
+    │   ├── elemental_weapons/blaze_rod.json
+    │   ├── armor_resistances/leather_helmet.json
+    │   └── elemental_types/blue_fire.json
+    └── abloom/
+        └── tags/entity_type/element_resistance/fire/resistance.json</code></pre></div>
+        <div class="code"><div class="code-head"><span>pack.mcmeta</span></div><pre><code class="language-json">{
+  "pack": {
+    "pack_format": 48,
+    "description": "Abloom API configuration for my modpack"
+  }
+}</code></pre></div>
+        <ol>
+          <li>Create the datapack directory under <code>saves/&lt;world&gt;/datapacks/</code> for single-player or <code>&lt;server world directory&gt;/datapacks/</code>.</li>
+          <li>Add <code>pack.mcmeta</code> and the required JSON files. If packaging a ZIP, place <code>pack.mcmeta</code> and <code>data</code> at the archive root.</li>
+          <li>Run <code>/reload</code>, then <code>/datapack list enabled</code>. If the pack is disabled, use <code>/datapack enable</code> with the suggested name.</li>
+          <li>Check the item tooltip and test it in combat. Loader errors are written to <code>logs/latest.log</code>.</li>
+        </ol>
+        <p>At world load and on <code>/reload</code>, Abloom applies custom elements first, followed by weapons and armor. The server sends active data to connected clients; joining players receive a snapshot. A server or single-player datapack does not need to be duplicated on multiplayer clients.</p>
+        <div class="callout note"><strong>Override an existing resource</strong><p>For predictable replacement, use the same resource path. For example, <code>data/abloom/elemental_weapons/diamond_sword.json</code> in your pack can override the bundled file when your pack has sufficient priority. The JSON's <code>item</code> field identifies the target item. Keep one active definition per item rather than relying on the load order of separate files.</p></div>
+        <p>Weapon data from mod resources is restored before active datapack overrides are applied. Removing an override and running <code>/reload</code> restores bundled weapon data. Java registrations are separate; an active datapack definition takes precedence.</p>
+      </section>
+
+      <section id="weapon-json" aria-labelledby="weapon-json-title">
+        <div class="eyebrow">10 · Weapon JSON</div>
+        <h2 id="weapon-json-title">Assign an element to an item</h2>
+        <p>This example turns a regular blaze rod into a Fire weapon with 25 base accumulation per hit. It configures elemental properties for an existing item; Minecraft still determines the item's base damage and behavior.</p>
+        <div class="code"><div class="code-head"><span>data/my_pack/elemental_weapons/blaze_rod.json</span></div><pre><code class="language-json">{
+  "item": "minecraft:blaze_rod",
+  "base_element": "FIRE",
+  "accumulation_multiplier": 25.0,
+  "crit_chance": 0.25,
+  "crit_damage": 1.0,
+  "resonance_frequency": 60
+}</code></pre></div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Weapon JSON fields"><table><thead><tr><th scope="col">Field</th><th scope="col">Default</th><th scope="col">Meaning</th></tr></thead><tbody>
+          <tr><th scope="row"><code>item</code></th><td>Required</td><td>Existing item ID, e.g. <code>minecraft:blaze_rod</code>.</td></tr>
+          <tr><th scope="row"><code>base_element</code></th><td>PHYSICAL</td><td>Item base element and tooltip. A stage's element determines its attack element, subject to overrides.</td></tr>
+          <tr><th scope="row"><code>accumulation_multiplier</code></th><td>1.0</td><td>Base accumulation for a weapon without stages. <code>25</code> means 25 base points before modifiers.</td></tr>
+          <tr><th scope="row"><code>crit_chance</code></th><td>0.0</td><td>Chance fraction: <code>0.25</code> = 25%.</td></tr>
+          <tr><th scope="row"><code>crit_damage</code></th><td>0.0</td><td>Additional critical damage: <code>1.0</code> = +100% critical hit damage.</td></tr>
+          <tr><th scope="row"><code>resonance_frequency</code></th><td>0.0</td><td>Resonance frequency added to the multiplier: <code>60</code> = +0.60.</td></tr>
+          <tr><th scope="row"><code>stages</code></th><td>None</td><td>An object with consecutive keys <code>"1"</code>–<code>"6"</code>, or an array of stages.</td></tr>
+        </tbody></table></div>
+        <h3>A weapon with two stages</h3>
+        <p>The first hit deals 20% of incoming weapon damage as Physical and adds 10 base points. The second deals 100% as Fire and adds 35 Fire points. If there is no long pause, the sequence repeats.</p>
+        <div class="code"><div class="code-head"><span>data/abloom/elemental_weapons/fire_stick.json · override example</span></div><pre><code class="language-json">{
+  "item": "abloom:fire_stick",
+  "base_element": "FIRE",
+  "crit_chance": 0.5,
+  "crit_damage": 1.0,
+  "resonance_frequency": 125,
+  "stages": {
+    "1": { "element": "PHYSICAL", "accumulation_multiplier": 10.0, "damage_multiplier": 0.2 },
+    "2": { "element": "FIRE", "accumulation_multiplier": 35.0, "damage_multiplier": 1.0 }
+  }
+}</code></pre></div>
+        <p>Stage defaults are <code>element: "PHYSICAL"</code>, <code>accumulation_multiplier: 1.0</code>, and <code>damage_multiplier: 1.0</code>. Number object stages consecutively starting at 1; stages after a gap are discarded. Array order defines the stage order.</p>
+        <div class="callout note"><p><strong>Keep shared fields at the root.</strong> Critical stats and resonance frequency apply to the whole weapon. The legacy parser accepts some shared fields inside the <code>stages</code> object, but a nested <code>resonance_frequency</code> is ignored. Put shared fields at the JSON root as shown above.</p></div>
+      </section>
+
+      <section id="armor-tags" aria-labelledby="armor-tags-title">
+        <div class="eyebrow">11 · Defense JSON</div>
+        <h2 id="armor-tags-title">Armor and entity resistances</h2>
+        <h3>Item armor resistance</h3>
+        <div class="code"><div class="code-head"><span>data/abloom/armor_resistances/leather_helmet.json · override example</span></div><pre><code class="language-json">{
+  "item": "minecraft:leather_helmet",
+  "resistances": {
+    "ELECTRIC": 0.10,
+    "ICE": 0.05,
+    "FIRE": -0.05
+  }
+}</code></pre></div>
+        <p>This helmet grants +10% Electric resistance, +5% Ice resistance, and −5% Fire resistance. Negative values create vulnerability. Worn armor-slot values are added together. Keep reasonable values within <code>[-0.99, 0.99]</code>. A datapack definition replaces that item's configuration, so list every resistance you want to keep.</p>
+        <h3>Entity-type tags</h3>
+        <p>For built-in Fire resistance, the main tag path is <code>data/abloom/tags/entity_type/element_resistance/fire/resistance.json</code>. In Minecraft 1.21.1, the directory is named <code>entity_type</code> (singular).</p>
+        <div class="code"><div class="code-head"><span>data/abloom/tags/entity_type/element_resistance/fire/resistance.json</span></div><pre><code class="language-json">{
+  "replace": false,
+  "values": [
+    "minecraft:creeper"
+  ]
+}</code></pre></div>
+        <p>This adds creepers to the +0.5 Fire resistance tag. For weakness, use <code>weakness.json</code> in the same directory; it grants <code>−0.5</code>. <code>replace: false</code> adds to the tag, while <code>true</code> replaces lower-priority pack values. Do not put the same entity in both tags for one element.</p>
+        <p>For another built-in element, replace <code>fire</code> with its lowercase name. For custom element <code>my_pack:blue_fire</code>, the main path is <code>data/abloom/tags/entity_type/element_resistance/blue_fire/</code>, using the element path. Custom elements with the same path but different namespaces may therefore share these tag IDs.</p>
+      </section>
+
+      <section id="custom-elements" aria-labelledby="custom-elements-title">
+        <div class="eyebrow">12 · Extend the system</div>
+        <h2 id="custom-elements-title">Add a custom element</h2>
+        <p>A custom element has its own ID, color, resonance multiplier, and threshold effect. It can use an existing Minecraft or modded effect. This file defines <code>my_pack:blue_fire</code> with Fire-based attributes and Burn on resonance.</p>
+        <div class="code"><div class="code-head"><span>data/my_pack/elemental_types/blue_fire.json</span></div><pre><code class="language-json">{
+  "element_id": "my_pack:blue_fire",
+  "color": "0x4488FF",
+  "element_translation_key": "element.my_pack.blue_fire",
+  "resonance_translation_key": "resonance.my_pack.blue_fire",
+  "base_element": "FIRE",
+  "can_resonance_accumulation": true,
+  "resonance_dmg_multiplier": 1.5,
+  "resonance_effect": {
+    "effect": "abloom:burn",
+    "config": { "duration": 240, "amplifier": 0 }
+  },
+  "resonance_display_effect": "abloom:fire_resonance"
+}</code></pre></div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Custom element JSON fields"><table><thead><tr><th scope="col">Field</th><th scope="col">Rules</th></tr></thead><tbody>
+          <tr><th scope="row"><code>element_id</code></th><td>Required, namespaced ID. Use its full ID whenever referencing the custom element.</td></tr>
+          <tr><th scope="row"><code>color</code></th><td><code>"0xRRGGBB"</code> string or decimal integer. Defaults to white.</td></tr>
+          <tr><th scope="row"><code>base_element</code></th><td>Directs attribute lookup to a base element. It does not copy that element's resonance effect.</td></tr>
+          <tr><th scope="row"><code>resonance_dmg_multiplier</code></th><td>Explicit resonance explosion multiplier. Otherwise uses the built-in base element's multiplier, or 1.0.</td></tr>
+          <tr><th scope="row"><code>can_resonance_accumulation</code></th><td>Defaults to true. In beta.40, false blocks the custom resonance explosion effect and multiplier, but shared damage paths may still add points.</td></tr>
+          <tr><th scope="row"><code>resonance_effect</code></th><td>Optional effect. If specified, its ID must exist; <code>config.duration &gt; 0</code> and <code>config.amplifier &gt;= 0</code> are required. Duration is in ticks; amplifier 0 is level I.</td></tr>
+          <tr><th scope="row"><code>resonance_display_effect</code></th><td>ID of an already registered effect used for the icon. Fallbacks include <code>&lt;namespace&gt;:&lt;path&gt;_resonance</code>, the resonance effect, and a colored square.</td></tr>
+          <tr><th scope="row"><code>override_damage_types</code></th><td>Optional array of existing damage type IDs to map to this element, e.g. <code>["minecraft:magic"]</code>.</td></tr>
+          <tr><th scope="row"><code>element_translation_key</code><br><code>resonance_translation_key</code></th><td>Element-name and resonance-message keys. Supply their translations through client resource-pack or mod resources.</td></tr>
+        </tbody></table></div>
+        <h3>Assign the element to a weapon</h3>
+        <p>Replace the earlier <code>blaze_rod.json</code> with this content and run <code>/reload</code>:</p>
+        <div class="code"><div class="code-head"><span>data/my_pack/elemental_weapons/blaze_rod.json</span></div><pre><code class="language-json">{
+  "item": "minecraft:blaze_rod",
+  "base_element": "my_pack:blue_fire",
+  "accumulation_multiplier": 25.0,
+  "crit_chance": 0.25,
+  "crit_damage": 1.0,
+  "resonance_frequency": 60
+}</code></pre></div>
+        <p>With resonance frequency 60, this element's total resonance multiplier is <code>1.5 + 0.6 = 2.1</code>. Elements load before weapon definitions, so the reference is resolved in the same reload.</p>
+        <h3>Translations</h3>
+        <p>In a client resource pack, add <code>assets/my_pack/lang/en_us.json</code>. Add locale-specific files such as <code>ru_ru.json</code> for other languages. This resource pack is separate from the server datapack and uses its own Minecraft 1.21.1 <code>pack.mcmeta</code> format: <strong>34</strong>.</p>
+        <div class="code"><div class="code-head"><span>assets/my_pack/lang/en_us.json · inside the resource pack</span></div><pre><code class="language-json">{
+  "element.my_pack.blue_fire": "Blue Fire",
+  "resonance.my_pack.blue_fire": "BLUE FIRE!"
+}</code></pre></div>
+        <div class="callout note"><strong>What the JSON does not register</strong><p>This definition registers the element with Abloom, but it does not create Minecraft items, attributes, or <code>MobEffect</code> entries. The generated damage type name is <code>my_pack:blue_fire_dmg</code>; if a Minecraft damage source needs it, also define <code>data/my_pack/damage_type/blue_fire_dmg.json</code>. The weapon example above does not require a custom damage type.</p></div>
+        <p class="small">Custom-element resistance tags and icon references point to existing registry entries. Avoid ambiguous short names; always use <code>my_pack:blue_fire</code>.</p>
+      </section>
+
+      <section id="commands" aria-labelledby="commands-title">
+        <div class="eyebrow">13 · In-game checks</div>
+        <h2 id="commands-title">Useful commands</h2>
+        <p>These are vanilla Minecraft commands using Abloom IDs. Cheats or appropriate server permissions are required. In a server console, replace <code>@s</code> with the player's name.</p>
+        <div class="code"><div class="code-head"><span>Give items and test effects · /effect duration is in seconds</span></div><pre><code>/give @s abloom:water_stick
+/give @s abloom:wind_stick
+/give @s abloom:prismatic_stick
+/give @s minecraft:blaze_rod
+/effect give @s abloom:resonance_gain 60 0
+/effect give @s abloom:critical_gain 60 0
+/effect clear @s abloom:resonance_gain</code></pre></div>
+        <p>Effect amplifier values in the command start at 0: the final <code>0</code> means level I. JSON effect duration is in ticks, while <code>/effect give</code> uses seconds.</p>
+        <div class="code"><div class="code-head"><span>Set a separate resonance critical chance and bonus</span></div><pre><code>/attribute @s abloom:resonance_crit_chance base set 0.5
+/attribute @s abloom:resonance_crit_dmg base set 1.0</code></pre></div>
+        <p>These values give resonance a 50% critical chance and +100% bonus. Set both base values to <code>0</code> to restore their defaults.</p>
+        <details><summary>Give one elemental item without a datapack</summary>
+          <p>In Minecraft 1.21.1, per-stack item data uses <code>minecraft:custom_data</code>. This gives a vanilla stick an Ice element and 25 accumulation:</p>
+          <div class="code"><div class="code-head"><span>1.21.1 ItemStack component syntax</span></div><pre><code>/give @s minecraft:stick[minecraft:custom_data={element_type:"ICE",accum_points:25.0f,crit_chance:0.25f,crit_damage:1.0f,resonance_frequency:60.0f}]</code></pre></div>
+          <p>Stack critical stats and resonance frequency add to the item's registered data. For a first test, use an item without stages; on a staged weapon, the stage and subsequent overrides determine the attack element.</p>
+        </details>
+      </section>
+
+      <section id="java-api" aria-labelledby="java-api-title">
+        <div class="eyebrow">14 · Mod integration</div>
+        <h2 id="java-api-title">Java API essentials</h2>
+        <p>Examples target <strong>NeoForge 1.21.1</strong> and Java 21. Add the Abloom API JAR as a development dependency and declare the dependency in your mod's <code>META-INF/neoforge.mods.toml</code>. Abloom API must also be present in the runtime instance.</p>
+        <div class="code"><div class="code-head"><span>build.gradle · a local JAR in your mod's libs directory</span></div><pre><code>dependencies {
+    implementation files("libs/Abloom-API-1.0.0-beta.40+1.21.1-neoforge.jar")
+}</code></pre></div>
+        <div class="code"><div class="code-head"><span>META-INF/neoforge.mods.toml · replace yourmod with your mod ID</span></div><pre><code>[[dependencies.yourmod]]
+modId="abloom"
+type="required"
+versionRange="[1.0.0-beta.40+1.21.1-neoforge]"
+ordering="AFTER"
+side="BOTH"</code></pre></div>
+        <p class="small">The range above pins the documented version. For distribution, specify a range whose compatibility you have tested. The local JAR name should match your build output.</p>
+        <h3>Register a weapon and armor</h3>
+        <p>Register a common-setup listener on your mod event bus, for example <code>modEventBus.addListener(AbloomIntegration::onCommonSetup)</code>. Register after your items exist, for example inside <code>event.enqueueWork</code>.</p>
+        <div class="code"><div class="code-head"><span>AbloomIntegration.java · minimal listener</span></div><pre><code class="language-java">import com.auranite.abloom.registries.ArmorResistanceRegistry;
+import com.auranite.abloom.registries.ElementalWeaponRegistry;
+import com.auranite.abloom.util.ElementType;
+import net.minecraft.world.item.Items;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+
+public final class AbloomIntegration {
+    public static void onCommonSetup(FMLCommonSetupEvent event) {
+        event.enqueueWork(() -&gt; {
+            ElementalWeaponRegistry.registerWeapon(
+                Items.BLAZE_ROD, ElementType.FIRE,
+                25.0f, 0.25f, 1.0f, 60.0f
+            );
+            ArmorResistanceRegistry.registerArmor(
+                Items.LEATHER_HELMET, ElementType.ICE, 0.10f
+            );
+        });
+    }
+}</code></pre></div>
+        <p>The weapon arguments after the element are accumulation, critical chance, critical damage, and resonance frequency. If an active datapack definition exists for the item, it takes precedence over the Java registration. A datapack is usually the easiest way to change bundled armor.</p>
+        <h3>Deal damage and manage accumulation</h3>
+        <p>Run this example in your server-side game logic, where <code>target</code> and <code>attacker</code> are existing <code>LivingEntity</code> instances.</p>
+        <div class="code"><div class="code-head"><span>Imports and a server-side method fragment</span></div><pre><code class="language-java">import com.auranite.abloom.handler.ElementDamageHandler;
+import com.auranite.abloom.util.ElementType;
+import com.auranite.abloom.util.IElementalType;
+
+// Inside a method: 8 base damage and 20 base accumulation points.
+if (!target.level().isClientSide) {
+    IElementalType element = ElementType.FIRE;
+    ElementDamageHandler.dealElementDamage(
+        target, element, 8.0f, 20.0f, attacker
+    );
+
+    int points = ElementDamageHandler.getElementPoints(target, element);
+    int progress = ElementDamageHandler.getAccumulationProgress(target, element);
+
+    ElementDamageHandler.addElementPoints(target, element, 10);
+    ElementDamageHandler.resetElementPoints(target, element);
+}</code></pre></div>
+        <p><code>dealElementDamage</code> processes damage and calls <code>hurt</code> behind a guard that prevents repeated elemental processing. Do not call it again for an ordinary hit that Abloom is already handling through its event listener.</p>
+        <p><code>addElementPoints</code> applies base resistance and synchronizes points, but does not trigger a resonance explosion when the threshold is reached. <code>triggerShatteredResonanceExplosion</code> triggers a special shattered resonance explosion with a half-duration effect and returns the calculated damage value; the helper does not call <code>hurt</code> by itself.</p>
+        <h3>Custom elements</h3>
+        <div class="code"><div class="code-head"><span>Server logic after custom element data has loaded</span></div><pre><code class="language-java">IElementalType.byName("my_pack:blue_fire").ifPresent(element -&gt; {
+    if (!target.level().isClientSide) {
+        ElementDamageHandler.dealElementDamage(
+            target, element, 6.0f, 15.0f, attacker
+        );
+    }
+});</code></pre></div>
+        <p>Use <code>IElementalType</code> in shared APIs. <code>byName</code> and <code>byDamageTypeId</code> return <code>Optional</code> and support custom types. <code>fromName</code> and <code>ElementType.safeValueOf</code> are for built-in types only. Compare custom types with <code>equals</code>, not <code>==</code>; after <code>/reload</code>, resolve the current entry again.</p>
+        <h3>Modify damage with a callback</h3>
+        <div class="code"><div class="code-head"><span>Register once while initializing your integration</span></div><pre><code class="language-java">import com.auranite.abloom.util.DamageModificationManager;
+
+// Inside integration setup: apply +10% after Abloom processing.
+DamageModificationManager.registerModifier(
+    (target, source, baseDamage, currentDamage) -&gt; currentDamage * 1.10f,
+    0
+);</code></pre></div>
+        <p>Priorities <code>&gt; 0</code> run before elemental processing; priorities <code>&lt;= 0</code> run afterwards. In each group, higher numbers run first; equal priorities retain registration order. Common values are 300, 200, 0, −100, and −300. <code>@DamagePriority</code> does not control callback execution.</p>
+        <p><code>baseDamage</code> is the original damage; <code>currentDamage</code> is the latest result. Modify <code>currentDamage</code> to preserve earlier changes. The NeoForge event listener has its own <code>EventPriority.LOW</code>, separate from numeric callback priorities.</p>
+        <h3>Projectiles and display</h3>
+        <ul>
+          <li><code>ElementalProjectileRegistry.registerProjectile(EntityType, IElementalType, float)</code> registers a projectile type and its accumulation; <code>registerProjectileByClass</code> supports classes.</li>
+          <li>For custom projectile creation, explicitly call <code>applyElementToProjectile(projectile, shooter)</code>, or use <code>createAndLaunchElementalProjectile</code> / <code>createElementalProjectileWithOverride</code>. An attachment on an unregistered type does not guarantee the registry will recognize it as elemental.</li>
+          <li><code>ElementDamageHandler.ENCHANTMENT_ELEMENT_MAP</code> accepts enchantment overrides keyed by <code>ResourceLocation</code>.</li>
+          <li>Send server status text with <code>ElementDamageHandler.spawnStatusText(entity, Component.translatable("yourmod.status"), 0x4488FF)</code>. Keep direct <code>Minecraft</code> references in client-only classes.</li>
+        </ul>
+      </section>
+
+      <section id="limitations" aria-labelledby="limitations-title">
+        <div class="eyebrow">15 · Compatibility</div>
+        <h2 id="limitations-title">beta.40 integration notes</h2>
+        <p>These details are useful when porting examples or comparing the two damage paths; they describe the current implementation.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Damage path differences"><table><thead><tr><th scope="col">Behavior</th><th scope="col">Ordinary attack / event</th><th scope="col"><code>dealElementDamage</code></th></tr></thead><tbody>
+          <tr><th scope="row">RESIST_MOD attributes</th><td>Read from the target.</td><td>Read from the attacker, if present.</td></tr>
+          <tr><th scope="row">Stages, Prism, Windswept</th><td>Included in event processing.</td><td>These event-path branches do not run.</td></tr>
+          <tr><th scope="row">Attacker accumulation buildup</th><td>Applied.</td><td>Not applied.</td></tr>
+          <tr><th scope="row">Wetness</th><td>Multiplies weapon/projectile accumulation.</td><td>Multiplies the sum of base and supplied points.</td></tr>
+          <tr><th scope="row">Custom DamageSource</th><td>Resolved from the incoming source and overrides.</td><td>The generated <code>hurt</code> source uses <code>abloom:physical_dmg</code>, although elemental calculations use the selected custom type.</td></tr>
+        </tbody></table></div>
+        <ul>
+          <li><code>setThreshold(...)</code> throws <code>UnsupportedOperationException</code>: the 100-point threshold is a constant, not a config option.</li>
+          <li><code>resetAllElementPoints(...)</code> clears built-in elements only. Clear custom-element points separately with <code>resetElementPoints</code>.</li>
+          <li>Shattered resonance calculates a resonance critical inside its helper and again in the event path. Consider this if enabling resonance critical stats.</li>
+          <li>Projectile registration's <code>allowOverride=false</code> currently does not remove the type from the override-eligible set. Test the actual behavior in integrations.</li>
+          <li><code>ElementalWeaponComponent.withElementAndAccum</code> and <code>removeElement</code> do not use the return value of <code>CustomData.update</code>. Verify writes when changing an individual stack; <code>CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -&gt; { ... })</code> is the direct component API.</li>
+          <li>A custom element without a registered personal attribute or a suitable <code>base_element</code> may not receive global elemental bonuses. JSON does not register Minecraft attributes, and there are no personal <code>PRISMATIC</code> attribute groups.</li>
+        </ul>
+        <details><summary>Abloom attribute reference</summary>
+          <p>All IDs use the <code>abloom</code> namespace, lowercase names, and a default value of 0. In the groups below, <code>&lt;element&gt;</code> is one of the 13 non-Prismatic elements, such as <code>fire</code>.</p>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Abloom attributes"><table><thead><tr><th scope="col">ID without namespace</th><th scope="col">Range</th><th scope="col">Purpose</th></tr></thead><tbody>
+            <tr><th scope="row"><code>crit_chance</code>, <code>resonance_crit_chance</code></th><td>−2…2</td><td>Normal / resonance critical chance; calculation clamps final chance to 0…2.</td></tr>
+            <tr><th scope="row"><code>crit_dmg</code>, <code>resonance_crit_dmg</code></th><td>−10…10</td><td>Additional critical damage; calculation clamps the final value to 0…10.</td></tr>
+            <tr><th scope="row"><code>resonance_accumulation_buildup</code></th><td>−1…1</td><td>Accumulation is multiplied by <code>1 + value</code>.</td></tr>
+            <tr><th scope="row"><code>resonance_frequency_bonus</code></th><td>−500…500</td><td>Added to weapon resonance frequency.</td></tr>
+            <tr><th scope="row"><code>&lt;element&gt;_dmg_bonus</code>, <code>dmg_bonus</code></th><td>−1…1</td><td>Elemental and global outgoing damage bonuses.</td></tr>
+            <tr><th scope="row"><code>&lt;element&gt;_resist_mod</code>, <code>all_resist_mod</code></th><td>−1…1</td><td>Elemental and global resistance modifiers.</td></tr>
+            <tr><th scope="row"><code>&lt;element&gt;_res_shred</code>, <code>all_res_shred</code></th><td>0…1</td><td>Target resistance reduction from the attacker.</td></tr>
+            <tr><th scope="row"><code>incoming_dmg</code></th><td>−1…1</td><td>Target incoming damage modifier.</td></tr>
+          </tbody></table></div>
+        </details>
+      </section>
+
+      <section id="troubleshooting" aria-labelledby="troubleshooting-title">
+        <div class="eyebrow">16 · Troubleshooting</div>
+        <h2 id="troubleshooting-title">Common issues</h2>
+        <details><summary>Damage numbers or icons are not visible</summary>
+          <p>Check <code>enableDamageNumbers</code>, <code>enableStatusTexts</code>, <code>show_other_potion</code>, and distance settings in the client config. Above-entity effects on yourself are hidden by default with <code>show_self_potion: false</code>. Icons behind obstructions are also hidden under default settings.</p>
+          <p>Numbers are sent to players tracking the target, and a target has a 5-tick display cooldown. Rapid tick damage may therefore appear less often than it is applied.</p>
+        </details>
+        <details><summary>Accumulation is slow or resets unexpectedly</summary>
+          <p>Check the mob's resistance, armor, attributes, the active stage element, and enchantments in both hands. Gauges are separate per element and per target, and reset after about 15 seconds without matching damage. Small values can round down to 0.</p>
+          <p>Prismatic damage and normal Prism conversion do not add points. A weapon without matching elemental data may add no weapon accumulation.</p>
+        </details>
+        <details><summary>The datapack does not load or a JSON override has no effect</summary>
+          <p>At the pack root, make sure <code>pack.mcmeta</code> sits next to <code>data</code>. Use pack format 48, the correct world directory, UTF-8, and valid JSON without comments or trailing commas. Check <code>/datapack list enabled</code>, run <code>/reload</code>, and read Abloom loader errors in <code>logs/latest.log</code>.</p>
+          <p>Verify the item ID, uppercase built-in element names, and consecutive stage numbers starting at 1. For conflicts, use the exact overridden resource path and check pack priority.</p>
+        </details>
+        <details><summary>Resonance frequency is set but threshold damage does not change</summary>
+          <p>Move <code>resonance_frequency</code> to the top-level JSON object. A nested field inside <code>stages</code> is ignored. Resonance frequency increases resonance explosion damage, not normal hit damage.</p>
+        </details>
+        <details><summary>Custom element translation keys are displayed</summary>
+          <p>Install a client resource pack containing <code>assets/&lt;namespace&gt;/lang/en_us.json</code> and check that the keys match. Server datapacks do not supply client translations. Use the full namespaced ID; ambiguous short names cannot be resolved.</p>
+        </details>
+        <details><summary>An effect was applied by command, but no resonance hit occurred</summary>
+          <p><code>/effect give</code> only applies the effect. The resonance explosion, including the damage multiplier and threshold effect, triggers when a damage event reaches 100 accumulation points. <code>*_resonance</code> helper effects are icons; they do not trigger a resonance explosion.</p>
+        </details>
+        <details><summary>How should I test changes before publishing a pack?</summary>
+          <p>Compare normal hits and resonance explosions against a neutral target, then test a target with resistance and weakness. Check armor, stages after a pause, critical hits, Wetness, Windswept, and Prism. For a custom element, test its translation, effect, and icon.</p>
+          <p>After data changes, run <code>/reload</code>, remove the override, and confirm the bundled value returns. Connect a fresh client to the server to verify synchronization. Test shared Java integrations on a dedicated server as well.</p>
+        </details>
+      </section>
+
+      <footer>
+        <p><strong>Abloom API</strong> · Auranite Studio · GPLv3<br>Guide for 1.0.0-beta.40+1.21.1-neoforge. Content is based on the current handlers, registries, JSON loaders, and client configuration.</p>
+        <a href="#overview">Back to top ↑</a>
+        <a href="https://github.com/Auranite-Studio/Abloom-API">Project source</a>
+        <a href="guide.html" lang="ru">Русская версия</a>
+        <p>This page works offline and requires no external libraries or network connection. Its contents remain available without JavaScript.</p>
+      </footer>
+    </main>
+  </div>
+  <div class="sr-only" id="copy-status" role="status" aria-live="polite"></div>
+  <script>
+    (() => {
+      "use strict";
+      const root = document.documentElement;
+      const themeButton = document.getElementById("theme-toggle");
+      const preference = window.matchMedia("(prefers-color-scheme: dark)");
+      try {
+        const saved = localStorage.getItem("abloom-guide-theme");
+        if (saved === "light" || saved === "dark") root.dataset.theme = saved;
+      } catch { /* Storage may be unavailable when this file is opened directly. */ }
+      const dark = () => root.dataset.theme ? root.dataset.theme === "dark" : preference.matches;
+      const themeLabel = () => { themeButton.textContent = dark() ? "Light theme" : "Dark theme"; };
+      themeLabel();
+      themeButton.hidden = false;
+      themeButton.addEventListener("click", () => {
+        root.dataset.theme = dark() ? "light" : "dark";
+        try { localStorage.setItem("abloom-guide-theme", root.dataset.theme); } catch { /* Optional preference. */ }
+        themeLabel();
+      });
+      preference.addEventListener("change", themeLabel);
+
+      const printButton = document.getElementById("print-button");
+      let printDetails = [];
+      window.addEventListener("beforeprint", () => {
+        printDetails = Array.from(document.querySelectorAll("details"), detail => ({ detail, open: detail.open }));
+        printDetails.forEach(({ detail }) => { detail.open = true; });
+      });
+      window.addEventListener("afterprint", () => {
+        printDetails.forEach(({ detail, open }) => { detail.open = open; });
+        printDetails = [];
+      });
+      printButton.hidden = false;
+      printButton.addEventListener("click", () => window.print());
+
+      const filter = document.getElementById("element-filter");
+      const rows = Array.from(document.querySelectorAll(".element-row"));
+      document.getElementById("filter-controls").hidden = false;
+      filter.addEventListener("input", () => {
+        const query = filter.value.trim().toLocaleLowerCase("en");
+        let visible = 0;
+        rows.forEach(row => {
+          row.hidden = !row.textContent.toLocaleLowerCase("en").includes(query);
+          if (!row.hidden) visible++;
+        });
+        document.getElementById("element-count").textContent = `Showing ${visible} of ${rows.length}`;
+        document.getElementById("no-matches").hidden = visible !== 0;
+      });
+
+      const status = document.getElementById("copy-status");
+      document.querySelectorAll(".code").forEach(block => {
+        const code = block.querySelector("pre code");
+        const title = block.querySelector(".code-head span");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "copy";
+        button.textContent = "Copy";
+        button.setAttribute("aria-label", `Copy: ${title.textContent}`);
+        block.querySelector(".code-head").append(button);
+        button.addEventListener("click", async () => {
+          try {
+            if (!navigator.clipboard || !window.isSecureContext) throw new Error("Clipboard unavailable");
+            await navigator.clipboard.writeText(code.textContent);
+            button.textContent = "Copied";
+            status.textContent = "Example copied to clipboard.";
+            window.setTimeout(() => { button.textContent = "Copy"; }, 2000);
+          } catch {
+            const range = document.createRange();
+            range.selectNodeContents(code);
+            const selection = window.getSelection();
+            if (selection) { selection.removeAllRanges(); selection.addRange(range); }
+            status.textContent = "Example selected. Press Ctrl+C or use your browser's copy command.";
+          }
+        });
+      });
+
+      if ("IntersectionObserver" in window) {
+        const links = Array.from(document.querySelectorAll(".toc a"));
+        const observer = new IntersectionObserver(entries => {
+          const visible = entries.filter(entry => entry.isIntersecting);
+          if (!visible.length) return;
+          const active = visible[0].target.id;
+          links.forEach(link => {
+            if (link.hash === `#${active}`) link.setAttribute("aria-current", "location");
+            else link.removeAttribute("aria-current");
+          });
+        }, { rootMargin: "0px 0px -65% 0px", threshold: 0 });
+        document.querySelectorAll("main section").forEach(section => observer.observe(section));
+      }
+    })();
+  </script>
+</body>
+</html>

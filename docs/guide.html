@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Руководство Abloom API для Minecraft 1.21.1 и NeoForge: установка, элементы, резонанс, оружие, настройки, датапаки и Java API.">
+  <title>Abloom API — руководство по использованию</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f6f2;
+      --surface: #ffffff;
+      --surface-alt: #eef1ec;
+      --text: #24302c;
+      --muted: #57665e;
+      --accent: #17664a;
+      --accent-soft: #e2efe7;
+      --border: #d7dfd7;
+      --code-bg: #17251f;
+      --code-text: #e0eee5;
+      --note: #8a5413;
+      --note-bg: #fff5e4;
+      --shadow: 0 12px 36px rgb(27 51 36 / 6%);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg: #121a17;
+        --surface: #1a2520;
+        --surface-alt: #223129;
+        --text: #e4ece6;
+        --muted: #afc1b5;
+        --accent: #9adeaf;
+        --accent-soft: #293f31;
+        --border: #3c5043;
+        --code-bg: #0e1712;
+        --code-text: #e0eee5;
+        --note: #efc383;
+        --note-bg: #342b1e;
+        --shadow: none;
+      }
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #121a17;
+      --surface: #1a2520;
+      --surface-alt: #223129;
+      --text: #e4ece6;
+      --muted: #afc1b5;
+      --accent: #9adeaf;
+      --accent-soft: #293f31;
+      --border: #3c5043;
+      --code-bg: #0e1712;
+      --code-text: #e0eee5;
+      --note: #efc383;
+      --note-bg: #342b1e;
+      --shadow: none;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.75 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    a { color: var(--accent); text-underline-offset: .2em; }
+    a:hover { text-decoration-thickness: 2px; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button, .button { border: 1px solid var(--border); border-radius: .65rem; padding: .5rem .85rem; background: var(--surface); color: var(--text); }
+    button:hover, .button:hover { border-color: var(--accent); }
+    .button { display: inline-block; text-decoration: none; font-weight: 600; }
+    .button.primary { color: var(--surface); background: var(--accent); border-color: var(--accent); }
+    .skip-link { position: fixed; top: -6rem; left: 1rem; z-index: 10; background: var(--surface); padding: .8rem 1rem; }
+    .skip-link:focus { top: 1rem; }
+    .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 3.5rem; max-width: 1440px; margin: 0 auto; padding: 2.5rem 3rem; }
+    .sidebar { position: sticky; top: 2rem; align-self: start; max-height: calc(100vh - 4rem); overflow-y: auto; padding: 0 .75rem 1rem 0; }
+    .brand { display: flex; gap: .75rem; align-items: center; color: var(--text); font-size: 1.2rem; font-weight: 800; text-decoration: none; letter-spacing: -.04em; }
+    .brand-icon { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: .8rem; background: var(--accent); color: var(--surface); font-size: 1.5rem; }
+    .sidebar small { display: block; color: var(--muted); margin: .6rem 0 1.4rem; }
+    .language-switch { display: flex; gap: .35rem; margin: -.45rem 0 1rem; }
+    .language-switch a { border: 1px solid var(--border); border-radius: .45rem; padding: .15rem .5rem; color: var(--muted); font-size: .8rem; text-decoration: none; }
+    .language-switch a[aria-current="page"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+    .nav-label, .eyebrow { font-size: .76rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+    .nav-label { margin: 1.35rem 0 .4rem .75rem; }
+    .toc a { display: block; border-left: 2px solid transparent; padding: .25rem .75rem; color: var(--muted); font-size: .91rem; text-decoration: none; }
+    .toc a:hover, .toc a[aria-current="location"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+    .sidebar-tools { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.5rem 0; font-size: .85rem; }
+    main { min-width: 0; max-width: 1000px; }
+    .hero { position: relative; border: 1px solid var(--border); border-radius: 1.5rem; background: var(--surface); padding: clamp(1.5rem, 4vw, 3rem); box-shadow: var(--shadow); overflow: hidden; }
+    .hero::before { content: ""; position: absolute; inset: 0 0 auto; height: 5px; background: linear-gradient(90deg, #a2c878, #67bca3, #82b3d1, #bd9aca); }
+    h1 { font-size: clamp(2.2rem, 5vw, 3.5rem); line-height: 1.12; letter-spacing: -.055em; margin: .7rem 0 1.3rem; }
+    h1 span { display: block; color: var(--accent); }
+    .lead { max-width: 43rem; font-size: 1.08rem; color: var(--muted); }
+    .badges, .hero-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.5rem; }
+    .badge { padding: .22rem .7rem; border: 1px solid var(--border); border-radius: 2rem; font-size: .8rem; color: var(--muted); }
+    .version { display: block; margin-top: 1rem; font-size: .82rem; color: var(--muted); overflow-wrap: anywhere; }
+    section { padding-top: 3.5rem; scroll-margin-top: 1rem; }
+    h2 { font-size: 1.85rem; letter-spacing: -.035em; line-height: 1.25; margin: .35rem 0 1.3rem; }
+    h3 { font-size: 1.15rem; line-height: 1.4; margin: 1.7rem 0 .65rem; }
+    h4 { font-size: 1rem; margin: 1.25rem 0 .5rem; }
+    p { margin: .7rem 0 1rem; }
+    ul, ol { padding-left: 1.5rem; }
+    li + li { margin-top: .4rem; }
+    strong { font-weight: 700; }
+    code, pre { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .88em; }
+    :not(pre) > code { border-radius: .3rem; padding: .12rem .32rem; background: var(--surface-alt); overflow-wrap: anywhere; }
+    pre { margin: 0; padding: 1.1rem 1.25rem; color: var(--code-text); background: var(--code-bg); overflow-x: auto; line-height: 1.65; tab-size: 4; }
+    pre code { font-size: inherit; }
+    .code-block { border: 1px solid var(--border); border-radius: .8rem; overflow: hidden; margin: 1rem 0 1.25rem; }
+    .code-header { display: flex; align-items: center; justify-content: space-between; gap: .7rem; padding: .45rem .8rem; background: var(--surface-alt); color: var(--muted); font-size: .78rem; }
+    .code-header span { overflow-wrap: anywhere; min-width: 0; }
+    .copy-button { flex-shrink: 0; padding: .15rem .5rem; font-size: .78rem; }
+    .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 1.25rem 0; }
+    .card { padding: 1.2rem; border: 1px solid var(--border); border-radius: .9rem; background: var(--surface); }
+    .card h3 { margin: .4rem 0 .6rem; }
+    .card p { margin-bottom: 0; font-size: .93rem; }
+    .card-number { font-size: .8rem; color: var(--accent); font-weight: 750; }
+    .callout { padding: 1rem 1.25rem; border-left: 3px solid var(--accent); border-radius: 0 .75rem .75rem 0; background: var(--accent-soft); margin: 1.25rem 0; }
+    .callout p { margin: .2rem 0; }
+    .callout.note { border-color: var(--note); background: var(--note-bg); }
+    .callout.note > strong { color: var(--note); }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: .8rem; margin: 1.1rem 0; background: var(--surface); }
+    table { border-collapse: collapse; width: 100%; text-align: left; font-size: .9rem; line-height: 1.6; }
+    caption { text-align: left; padding: .8rem 1rem; color: var(--muted); font-size: .84rem; }
+    th, td { padding: .8rem 1rem; vertical-align: top; border-top: 1px solid var(--border); }
+    thead th { color: var(--muted); background: var(--surface-alt); font-size: .8rem; font-weight: 650; border-top: 0; }
+    tbody th { font-weight: 650; }
+    .element-name { white-space: nowrap; }
+    .element-name code { display: block; margin-top: .2rem; font-size: .76rem; width: fit-content; }
+    .dot { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; margin-right: .45rem; background: var(--element); border: 1px solid rgb(0 0 0 / 18%); }
+    .prismatic { background: linear-gradient(135deg, #fa786d, #ece79b, #7dd7c2, #9d8bce); }
+    .filter { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 1rem 0; }
+    .filter input { width: min(100%, 24rem); padding: .55rem .8rem; border: 1px solid var(--border); border-radius: .6rem; color: var(--text); background: var(--surface); }
+    .filter label { font-size: .85rem; font-weight: 650; }
+    .muted, .small { color: var(--muted); }
+    .small { font-size: .86rem; }
+    .resonance-flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin: 1.4rem 0; }
+    .flow-step { border: 1px solid var(--border); border-radius: .8rem; padding: 1rem; background: var(--surface); }
+    .flow-step strong { display: block; font-size: 1.7rem; color: var(--accent); letter-spacing: -.05em; }
+    .flow-step span { display: block; font-size: .85rem; color: var(--muted); }
+    .flow-step:last-child { background: var(--accent-soft); border-color: var(--accent); }
+    .formula { padding: 1rem 1.25rem; background: var(--surface-alt); border-radius: .7rem; overflow-wrap: anywhere; }
+    details { border: 1px solid var(--border); border-radius: .8rem; padding: .9rem 1.1rem; margin: .8rem 0; background: var(--surface); }
+    summary { font-weight: 650; cursor: pointer; }
+    details[open] summary { margin-bottom: .8rem; }
+    details > :last-child { margin-bottom: .2rem; }
+    footer { margin: 3.5rem 0 1rem; padding-top: 1.5rem; border-top: 1px solid var(--border); color: var(--muted); font-size: .85rem; }
+    footer a { margin-right: 1rem; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+    [hidden] { display: none !important; }
+    @media (max-width: 1100px) {
+      .layout { gap: 2rem; grid-template-columns: 215px minmax(0, 1fr); padding: 2rem; }
+      .cards { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 800px) {
+      .layout { display: block; padding: 1rem; }
+      .sidebar { position: static; max-height: none; padding: .5rem .25rem 1.5rem; }
+      .sidebar small { margin-bottom: .6rem; }
+      .language-switch { margin: .6rem 0; }
+      .toc { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .8rem; }
+      .nav-label { width: 100%; margin: .6rem 0 .15rem; }
+      .toc a { border: 1px solid var(--border); border-radius: .5rem; padding: .25rem .6rem; font-size: .82rem; }
+      .sidebar-tools { margin: .8rem 0 0; }
+      section { padding-top: 2.5rem; }
+      h2 { font-size: 1.6rem; }
+      .resonance-flow { grid-template-columns: 1fr; }
+      .hero { border-radius: 1rem; }
+      th, td { padding: .65rem .75rem; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    @media print {
+      :root, :root[data-theme] { color-scheme: light; --bg: #fff; --surface: #fff; --surface-alt: #f1f1f1; --text: #111; --muted: #333; --accent: #195237; --accent-soft: #eff6f1; --border: #bbb; --code-bg: #f4f4f4; --code-text: #111; --note: #68400c; --note-bg: #faf5eb; }
+      body { font-size: 10pt; }
+      .layout { display: block; padding: 0; max-width: none; }
+      main { max-width: none; }
+      .sidebar, .hero-actions, .copy-button, .filter, .skip-link { display: none !important; }
+      .hero { box-shadow: none; padding: 1rem; }
+      section { padding-top: 1.5rem; }
+      .table-wrap { overflow: visible; }
+      pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+      h2, h3, summary { break-after: avoid; }
+      tr, .card, .callout, .flow-step { break-inside: avoid; }
+      a { color: inherit; }
+      .element-row[hidden] { display: table-row !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к руководству</a>
+  <div class="layout">
+    <aside class="sidebar" aria-label="Навигация по руководству">
+      <a class="brand" href="#overview"><span class="brand-icon" aria-hidden="true">✳</span> Abloom API</a>
+      <small>Руководство по использованию<br>Minecraft 1.21.1 · NeoForge</small>
+      <div class="language-switch" aria-label="Язык страницы"><a href="guide.html" lang="ru" aria-current="page">RU</a><a href="guide_en.html" lang="en">EN</a></div>
+      <nav class="toc" aria-label="Содержание">
+        <p class="nav-label">Игроку</p>
+        <a href="#installation">Установка</a>
+        <a href="#quick-start">Первый бой</a>
+        <a href="#resonance">Взрыв резонанса</a>
+        <a href="#elements">14 элементов</a>
+        <a href="#interactions">Взаимодействия</a>
+        <a href="#weapons">Оружие и криты</a>
+        <a href="#resistance">Сопротивления и броня</a>
+        <a href="#settings">Настройки интерфейса</a>
+        <p class="nav-label">Автору сборки</p>
+        <a href="#datapacks">Создание датапака</a>
+        <a href="#weapon-json">Настройка оружия</a>
+        <a href="#armor-tags">Броня и теги существ</a>
+        <a href="#custom-elements">Свой элемент</a>
+        <a href="#commands">Полезные команды</a>
+        <p class="nav-label">Разработчику</p>
+        <a href="#java-api">Java API</a>
+        <a href="#limitations">Особенности beta.40</a>
+        <a href="#faq">Решение проблем</a>
+      </nav>
+      <div class="sidebar-tools">
+        <button type="button" id="theme-toggle" hidden>Сменить тему</button>
+        <button type="button" id="print-button" hidden>Печать / PDF</button>
+      </div>
+    </aside>
+
+    <main id="main">
+      <header class="hero" id="overview">
+        <div class="eyebrow">Документация · beta.40</div>
+        <h1>Элементальный урон<span>и резонанс</span></h1>
+        <p class="lead">Abloom API добавляет элементальный урон, накопление резонанса, эффекты и сопротивления существ. Это основа для боевых сборок и других модов: свойства оружия и брони можно менять датапаками, а интеграции писать на Java.</p>
+        <div class="badges" aria-label="Совместимость">
+          <span class="badge">Minecraft 1.21.1</span>
+          <span class="badge">NeoForge 21.1.215+</span>
+          <span class="badge">Java 21</span>
+          <span class="badge">Клиент и сервер</span>
+        </div>
+        <div class="hero-actions">
+          <a class="button primary" href="#quick-start">Начать играть</a>
+          <a class="button" href="#datapacks">Настроить сборку</a>
+          <a class="button" href="#java-api">Подключить API</a>
+        </div>
+        <span class="version">Описана версия 1.0.0-beta.40+1.21.1-neoforge. Значения ниже относятся к стандартным данным мода; датапаки и интеграции могут их менять.</span>
+      </header>
+
+      <section id="installation" aria-labelledby="installation-title">
+        <div class="eyebrow">01 · Подготовка</div>
+        <h2 id="installation-title">Установка</h2>
+        <ol>
+          <li>Создайте профиль <strong>Minecraft Java Edition 1.21.1</strong> с <strong>NeoForge 21.1.215 или новее</strong> в ветке 21.1. Используйте Java 21.</li>
+          <li>Поместите JAR-файл Abloom API для этой версии игры в папку <code>mods</code> выбранного профиля.</li>
+          <li>Для сетевой игры установите мод на сервер и на каждый клиент. Используйте одинаковую версию Abloom API.</li>
+          <li>Запустите игру и проверьте, что Abloom API появился в списке модов. После первого запуска появится клиентский конфиг.</li>
+        </ol>
+        <p>Для одиночной игры достаточно установки в игровой профиль. Для выделенного сервера JAR помещается в серверную папку <code>mods</code>, а датапаки — в каталог <code>datapacks</code> его мира.</p>
+        <div class="callout">
+          <p><strong>Что уже входит в мод:</strong> 14 элементальных палочек, конфигурации ванильного оружия и брони, сопротивления мобов, отображение урона и эффектов. Собственные игровые предметы, эффекты и рецепты для сборки можно добавлять другими модами и средствами Minecraft.</p>
+        </div>
+      </section>
+
+      <section id="quick-start" aria-labelledby="quick-start-title">
+        <div class="eyebrow">02 · На практике</div>
+        <h2 id="quick-start-title">Первый бой за несколько минут</h2>
+        <div class="cards">
+          <article class="card">
+            <span class="card-number">ШАГ 1</span>
+            <h3>Возьмите палочку</h3>
+            <p>В творческом режиме откройте вкладку «Цветущий API» или выдайте себе огненную палочку командой ниже.</p>
+          </article>
+          <article class="card">
+            <span class="card-number">ШАГ 2</span>
+            <h3>Атакуйте одну цель</h3>
+            <p>Наносите обычные удары в ближнем бою. Палочки — предметы для атак; команда выдачи не превращает их в стреляющие посохи.</p>
+          </article>
+          <article class="card">
+            <span class="card-number">ШАГ 3</span>
+            <h3>Вызовите взрыв резонанса</h3>
+            <p>Накопите 100 очков одного элемента, чтобы вызвать взрыв резонанса: пороговый удар усилится и наложит эффект этого элемента.</p>
+          </article>
+        </div>
+        <div class="code-block">
+          <div class="code-header"><span>Чат · нужны права на команды</span></div>
+          <pre><code class="language-mcfunction">/give @s abloom:fire_stick</code></pre>
+        </div>
+        <p>У стандартной огненной палочки накопление равно <strong>50</strong>, критический шанс — <strong>50%</strong>, критический урон — <strong>100%</strong>, частота резонанса — <strong>150</strong>. По цели без сопротивления и дополнительных модификаторов взрыв резонанса сработает на втором успешном ударе. Множитель взрыва резонанса Огня при такой частоте резонанса: <code>2.0 + 150 × 0.01 = 3.5</code>.</p>
+        <p class="small">Если цель слаба к огню, накопление пойдёт быстрее; сопротивление и броня замедлят его. Ожидание перезарядки атаки Minecraft помогает сравнивать урон отдельных ударов.</p>
+      </section>
+
+      <section id="resonance" aria-labelledby="resonance-title">
+        <div class="eyebrow">03 · Основная механика</div>
+        <h2 id="resonance-title">Накопление и взрыв резонанса</h2>
+        <p>Каждый элемент хранит собственные очки на <strong>цели</strong>. Атаки одного элемента пополняют его шкалу; очки огня и воды не складываются между собой. Когда шкала достигает <strong>100 очков</strong>, происходит взрыв резонанса.</p>
+        <div class="resonance-flow" role="group" aria-label="Пример двух ударов с накоплением 50 без модификаторов">
+          <div class="flow-step"><strong>0 → 50</strong><span>Первый удар добавляет очки элемента.</span></div>
+          <div class="flow-step"><strong>50 → 100</strong><span>Второй удар достигает порога.</span></div>
+          <div class="flow-step"><strong>Взрыв резонанса → 0</strong><span>Пороговый удар усиливается, эффект применяется, очки этого элемента сбрасываются.</span></div>
+        </div>
+        <p><strong>Взрыв резонанса</strong> — название срабатывания механики: удар, достигший порога, получает множитель своего элемента, а цель — соответствующий эффект. Отдельная сущность не появляется, и дополнительная область урона не создаётся: усиление применяется к самому пороговому удару. Эффект может продолжать действовать, пока вы накапливаете следующий взрыв резонанса.</p>
+        <div class="formula"><strong>Множитель взрыва резонанса</strong> = базовый множитель элемента + суммарная частота резонанса × 0.01</div>
+        <ul>
+          <li><strong>Накопление</strong> задаёт исходное число очков за удар. На него влияют сопротивление цели, усиление накопления атакующего и Влажность.</li>
+          <li><strong>Частота резонанса</strong> усиливает взрыв резонанса. Например, +60 к частоте резонанса добавляет <code>0.60</code> к его множителю.</li>
+          <li><strong>Неактивная шкала</strong> сбрасывается после 300 тиков без урона этим элементом — примерно через 15 секунд при 20 TPS. Проверка выполняется раз в секунду.</li>
+          <li><strong>Состояние накопления</strong> не сохраняется на диск. Не рассчитывайте на перенос шкал после перезапуска мира.</li>
+        </ul>
+        <details>
+          <summary>Как считаются очки обычного удара</summary>
+          <p>По умолчанию базовое накопление равно 0. При наличии Влажности используется множитель <code>1 + 0.5 × уровень</code>. Значение усиления накопления <code>0.2</code> даёт множитель <code>1.2</code>.</p>
+          <div class="code-block">
+            <div class="code-header"><span>Формула обычного event-пути</span></div>
+            <pre><code>эффективное накопление = накопление оружия или стадии
+  × (1 + усиление накопления)
+  × множитель Влажности
+
+очки = round(round((int) базовое накопление + эффективное накопление)
+  × max(0.001, 1 - итоговое сопротивление))</code></pre>
+          </div>
+          <p>Из-за округления очень маленькие значения могут дать 0 очков. Прямой вызов Java API использует другой порядок применения части модификаторов; см. <a href="#limitations">особенности версии</a>.</p>
+        </details>
+      </section>
+
+      <section id="elements" aria-labelledby="elements-title">
+        <div class="eyebrow">04 · Справочник</div>
+        <h2 id="elements-title">14 встроенных элементов</h2>
+        <p>В JSON используйте английские имена элементов в верхнем регистре. В таблице — эффект, который взрыв резонанса накладывает на цель (для Призмы указано исключение), его длительность и множитель. Обычный взрыв резонанса накладывает эффект I уровня (усиление 0); 20 тиков — одна секунда при 20 TPS. Сопротивления указаны в процентных пунктах, числа урона — в единицах здоровья. Множитель указан базовый, <strong>до прибавления частоты резонанса</strong>.</p>
+        <div class="filter" id="element-filter-controls" hidden>
+          <label for="element-filter">Найти элемент или эффект</label>
+          <input id="element-filter" type="search" placeholder="Например: FIRE, вода, броня" autocomplete="off" aria-controls="elements-table">
+          <span class="small" id="element-count" role="status" aria-live="polite">Показано: 14 из 14</span>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Таблица элементов с горизонтальной прокруткой">
+          <table id="elements-table">
+            <caption>Эффекты, которые применяются при обычном взрыве резонанса. Все ID эффектов имеют namespace <code>abloom</code>.</caption>
+            <thead><tr><th scope="col">Элемент</th><th scope="col">Что делает эффект</th><th scope="col">Длительность</th><th scope="col">Множитель взрыва резонанса</th></tr></thead>
+            <tbody>
+              <tr class="element-row"><th scope="row" class="element-name"><span class="dot" style="--element:#ff5500" aria-hidden="true"></span>Огонь<code>FIRE</code></th><td><strong>Горение</strong> · <code>abloom:burn</code><br>Поджигает цель. Если она в воде, под дождём или замерзает, вместо горения раз в секунду получает 1 единицу огненного урона.</td><td>240 тиков<br>12 с</td><td>×2.00</td></tr>
+              <tr class="element-row"><th scope="row" class="element-name"><span class="dot" style="--element:#c0c0c0" aria-hidden="true"></span>Физический<code>PHYSICAL</code></th><td><strong>Разрыв</strong> · <code>abloom:rupture</code><br>Снижает броню цели на 20%.</td><td>240 тиков<br>12 с</td><td>×2.25</td></tr>
+              <tr class="element-row"><th scope="row" class="element-name"><span class="dot" style="--element:#00ffff" aria-hidden="true"></span>Ветер<code>WIND</code></th><td><strong>Выветривание</strong> · <code>abloom:windswept</code><br>Пока эффект действует, урон любым другим элементом может вызвать соответствующий расколотый взрыв резонанса. Он срабатывает на одной цели не чаще раза в 5 секунд; эффект от такого взрыва резонанса длится вдвое меньше обычного.</td><td>300 тиков<br>15 с</td><td>×2.50</td></tr>
+              <tr class="element-row"><th scope="row" class="element-name"><span class="dot" style="--element:#8b4513" aria-hidden="true"></span>Земля<code>EARTH</code></th><td><strong>Оглушение</strong> · <code>abloom:stun</code><br>Пока эффект действует, цель не может атаковать и двигаться.</td><td>80 тиков<br>4 с</td><td>×2.00</td></tr>
+              <tr class="element-row"><th scope="row" class="element-name"><span class="dot" style="--element:#0080ff" aria-hidden="true"></span>Вода<code>WATER</code></th><td><strong>Влажность</strong> · <code>abloom:wetness</code><br>Увеличивает накопление резонанса на цели: последующие удары дают на 50% больше очков за каждый уровень эффекта.</td><td>300 тиков<br>15 с</td><td>×2.50</td></tr>
+              <tr class="element-row"><th scope="row" class="element-name"><span class="dot" style="--element:#00bfff" aria-hidden="true"></span>Лёд<code>ICE</code></th><td><strong>Заморозка</strong> · <code>abloom:freeze</code><br>Замораживает цель. Полностью замёрзшая цель получает 3 единицы ледяного урона в секунду, а её скорость уменьшается на 15%.</td><td>280 тиков<br>14 с</td><td>×2.00</td></tr>
+              <tr class="element-row"><th scope="row" class="element-name"><span class="dot" style="--element:#ff19ff" aria-hidden="true"></span>Электричество<code>ELECTRIC</code></th><td><strong>Шок</strong> · <code>abloom:shock</code><br>Снижает скорость атаки цели на 40% и её исходящий урон на 40%.</td><td>280 тиков<br>14 с</td><td>×2.25</td></tr>
+              <tr class="element-row"><th scope="row" class="element-name"><span class="dot" style="--element:#ffff00" aria-hidden="true"></span>Энергия<code>ENERGY</code></th><td><strong>Перегрузка</strong> · <code>abloom:overload</code><br>Снижает максимальное здоровье цели на 10% и увеличивает получаемый ею урон на 40%.</td><td>280 тиков<br>14 с</td><td>×2.25</td></tr>
+              <tr class="element-row"><th scope="row" class="element-name"><span class="dot" style="--element:#32cd32" aria-hidden="true"></span>Природа<code>NATURAL</code></th><td><strong>Цветение</strong> · <code>abloom:bloom</code><br>Снижает сопротивление цели природному урону на 35%, а физическому урону — на 15% и наносит 1 единицу природного урона раз в секунду.</td><td>240 тиков<br>12 с</td><td>×2.25</td></tr>
+              <tr class="element-row"><th scope="row" class="element-name"><span class="dot" style="--element:#9400d3" aria-hidden="true"></span>Квантовый<code>QUANTUM</code></th><td><strong>Пробитие</strong> · <code>abloom:break</code><br>Снижает броню цели на 100%.</td><td>80 тиков<br>4 с</td><td>×2.00</td></tr>
+              <tr class="element-row"><th scope="row" class="element-name"><span class="dot" style="--element:#24b3a7" aria-hidden="true"></span>Эфир<code>ETHER</code></th><td><strong>Повреждение (Порча)</strong> · <code>abloom:corruption</code><br>Снижает сопротивления цели ко всем типам элементального урона на 20% и наносит 1 единицу эфирного урона раз в секунду.</td><td>240 тиков<br>12 с</td><td>×2.00</td></tr>
+              <tr class="element-row"><th scope="row" class="element-name"><span class="dot" style="--element:#fff1a5" aria-hidden="true"></span>Свет<code>LIGHT</code></th><td><strong>Дисперсия</strong> · <code>abloom:dispersion</code><br>Цель получает на 15% больше урона за каждый уровень эффекта (максимум 3 уровня, +45%). За каждое срабатывание взрыва светового резонанса уровень эффекта повышается, а длительность эффекта обновляется; повторные срабатывания на 3 уровне сохраняют 3 уровень. Атакующий получает Отражение соответствующего уровня на 45 секунд.</td><td>300 тиков<br>15 с</td><td>×2.25</td></tr>
+              <tr class="element-row"><th scope="row" class="element-name"><span class="dot" style="--element:#4b0082" aria-hidden="true"></span>Тень<code>SHADOW</code></th><td><strong>Затмение</strong> · <code>abloom:eclipse</code><br>На 14 секунд снижает базовое максимальное здоровье цели на 10% и базовую броню на 15%.</td><td>280 тиков<br>14 с</td><td>×2.25</td></tr>
+              <tr class="element-row"><th scope="row" class="element-name"><span class="dot prismatic" aria-hidden="true"></span>Призма<code>PRISMATIC</code></th><td><strong>Призма</strong> · <code>abloom:prism</code> накладывается на атакующего.<br>Когда призматический урон попадает по цели с активным эффектом резонанса, атакующий получает эффект Призма на 40 секунд, а урон конвертируется в соответствующий элемент. Попадание по цели с активным эффектом резонанса обновляет длительность; если это другой элемент, меняется и тип конверсии. Очки резонанса не накапливаются.</td><td>800 тиков<br>40 с</td><td>Обычного накопления нет</td></tr>
+              <tr id="element-empty" hidden><td colspan="4">Совпадений нет. Попробуйте другое название.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small">Эффект каждого элемента резонанса накладывается на цель, кроме Призмы: она накладывается на атакующего. При обычном взрыве резонанса Света атакующий также получает Отражение. Мод регистрирует 21 игровой эффект; таблица ниже описывает семь дополнительных эффектов. ID встроенного типа урона имеет вид <code>abloom:&lt;элемент&gt;_dmg</code>, например <code>abloom:fire_dmg</code>. ID палочки — <code>abloom:&lt;элемент&gt;_stick</code>, например <code>abloom:natural_stick</code>.</p>
+
+        <h3>Остальные игровые эффекты</h3>
+        <p>Эти эффекты доступны интеграциям и команде <code>/effect</code>, но сами не запускают взрыв резонанса. В таблице описан I уровень эффекта; его длительность зависит от источника, например её можно задать в команде.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Дополнительные эффекты">
+          <table>
+            <thead><tr><th scope="col">Эффект и получатель</th><th scope="col">Что происходит на I уровне</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Крит. усиление · <code>abloom:critical_gain</code><br>На носителе эффекта</th><td>Критический урон увеличивается на 40%</td></tr>
+              <tr><th scope="row">Подавление · <code>abloom:suppression</code><br>На носителе эффекта</th><td>Критический урон снижается на 30%.</td></tr>
+              <tr><th scope="row">Укрепление · <code>abloom:reinforcement</code><br>На носителе эффекта</th><td>Получает 6 очков к броне.</td></tr>
+              <tr><th scope="row">Резонансное усиление · <code>abloom:resonance_gain</code><br>На носителе эффекта</th><td>Частота резонанса увеличивается на 60, а накопление очков резонанса увеличивается на 20%.</td></tr>
+              <tr><th scope="row">Кровотечение · <code>abloom:bleeding</code><br>На цели</th><td>Скорость снижается на 25%. Пока цель не касается земли, наносится физический урон каждую секунду; при 1 HP или меньше урон не наносится.</td></tr>
+              <tr><th scope="row">Насмешка · <code>abloom:taunt</code><br>На цели Насмешки</th><td>Ближайшие враждебные и нейтральные мобы в пределах 16 блоков по горизонтали и 4 по вертикали выбирают целью ближайшее живое существо с Насмешкой. Поиск обновляется примерно раз в секунду.</td></tr>
+              <tr><th scope="row">Отражение · <code>abloom:reflection_buff</code><br>На атакующем</th><td>Увеличивает накопление резонанса на 10% за уровень (максимум +30% на 3 уровне). Взрыв светового резонанса накладывает его на 45 секунд с уровнем Дисперсии на цели; при повторном применении длительность обновляется.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small">Кроме 21 игрового эффекта зарегистрированы 14 служебных эффектов для иконок резонанса. Эффекты вида <code>abloom:fire_resonance</code> нужны только для отображения; применение такого эффекта командой не запускает взрыв резонанса Огня.</p>
+      </section>
+
+      <section id="interactions" aria-labelledby="interactions-title">
+        <div class="eyebrow">05 · Комбинации</div>
+        <h2 id="interactions-title">Как сочетать элементы</h2>
+        <h3>Вода → ускоренное накопление</h3>
+        <p>Взрыв резонанса элемента ВОДА накладывает <strong>Влажность</strong> на цель. Следующие атаки получают +50% накопления за уровень эффекта. При первом уровне оружие с накоплением 20 даёт 30 очков до учёта сопротивления.</p>
+        <h3>Ветер → резонанс другого элемента</h3>
+        <p>Наложите <strong>Выветривание</strong>, затем нанесите урон элементом, отличным от <code>WIND</code>. Такой удар может вызвать <em>shattered resonance</em> без заполнения обычной шкалы. Множитель рассчитывается по новому элементу, длительность его эффекта сокращается вдвое. Между срабатываниями на одной цели действует задержка <strong>100 тиков / 5 секунд</strong>.</p>
+        <h3>Свет → Дисперсия и Отражение</h3>
+        <p>Обычные взрывы резонанса Света повышают уровень <strong>Дисперсии</strong> на цели до III: каждый уровень добавляет +15% входящего урона, максимум — +45%; повторные срабатывания на III уровне обновляют длительность. При каждом обычном взрыве резонанса Света атакующий получает <strong>Отражение</strong> на 45 секунд; его уровень совпадает с уровнем Дисперсии и даёт +10%, +20% или +30% накопления соответственно.</p>
+        <h3>Призма → конверсия в элемент взрыва резонанса</h3>
+        <ol>
+          <li>Нанесите призматический удар по цели с активным эффектом резонанса, например с Горением.</li>
+          <li>Атакующий получит Призму на 40 секунд, а призматический урон конвертируется в найденный элемент.</li>
+          <li>На следующих целях сохранится выбранный элемент, пока действует Призма. Цель с другим активным резонансом может сменить конверсию и обновить длительность.</li>
+        </ol>
+        <p>Чистый призматический урон проходит без элементального сопротивления; после конверсии учитывается сопротивление новому элементу. Обычный призматический удар и его конвертированная версия не добавляют очки стандартного накопления. Пользовательский элемент с <code>base_element: "PRISMATIC"</code> использует ту же механику.</p>
+      </section>
+
+      <section id="weapons" aria-labelledby="weapons-title">
+        <div class="eyebrow">06 · Параметры атаки</div>
+        <h2 id="weapons-title">Оружие, стадии и критические удары</h2>
+        <p>Подсказка предмета показывает его элемент, накопление, критический шанс, критический урон, частоту резонанса и стадии, если они заданы. Данные могут принадлежать всему типу предмета или отдельному <code>ItemStack</code>.</p>
+        <h3>Стадии атаки</h3>
+        <p>Оружие поддерживает до <strong>шести стадий</strong>. У каждой свои элемент, очки накопления и доля урона. Например, <code>damage_multiplier: 0.2</code> означает 20% входного урона, а <code>1.0</code> — 100%.</p>
+        <ul>
+          <li>Последовательность ведётся отдельно для пары <strong>атакующий–цель</strong>. На другой цели начинается её собственная серия.</li>
+          <li>Без длинной паузы стадии идут по кругу: 1 → 2 → … → 1.</li>
+          <li>Задержка сброса: <code>(1 / скорость атаки + 1.5) × 20</code> тиков. При скорости 1.6 это примерно 42 тика.</li>
+          <li>После истечения задержки текущая реализация использует первую стадию на возобновившемся ударе и на следующем; затем серия продолжается.</li>
+        </ul>
+        <p>«Заговор огня» (<code>minecraft:fire_aspect</code>) и «Горящая стрела» (<code>minecraft:flame</code>) переопределяют элемент на <code>FIRE</code>. Проверяются основная и вторая рука. Прогрессия стадий, их накопление и доля урона сохраняются.</p>
+        <h3>Обычный крит и мультикрит</h3>
+        <p>Критический шанс и критический урон складываются из атрибутов атакующего, регистрации оружия и данных отдельного предмета. Шанс ограничивается диапазоном 0–200%, добавочный критический урон — 0–1000%.</p>
+        <div class="formula"><strong>Урон критического удара</strong> = урон × (1 + добавочный критический урон)</div>
+        <p>При значении добавочного критического урона <code>1.0</code> крит наносит удвоенный урон. При шансе <code>1.5</code> крит гарантирован, и дополнительно есть 50% вероятности удвоить уже критический результат — это мультикрит. Индикаторы используют <code>!!</code> и <code>!!!</code>.</p>
+        <div class="callout">
+          <p><strong>Крит резонанса настраивается отдельно.</strong> Пороговый удар использует <code>abloom:resonance_crit_chance</code> и <code>abloom:resonance_crit_dmg</code>. По умолчанию оба равны 0; обычные параметры крита оружия на него не переносятся. Ванильный крит от падения отключён модом.</p>
+        </div>
+        <h3>Снаряды</h3>
+        <p>Встроенные соответствия: огненные шары → <code>FIRE</code>; шар дракона и череп иссушителя → <code>QUANTUM</code>; снаряд шалкера и заряды ветра → <code>WIND</code>; плевок ламы и трезубец → <code>WATER</code>; снежок → <code>ICE</code>; фейерверк → <code>PHYSICAL</code>. Исходное накопление трезубца — 8, остальных перечисленных типов — 0, с возможным fallback к данным оружия.</p>
+        <p class="small">Обычная стрела не зарегистрирована в этом списке. Элемент может определяться другими путями, включая оружие и зачарования, но автоматическое наследование любого снаряда при его появлении не гарантируется.</p>
+      </section>
+
+      <section id="resistance" aria-labelledby="resistance-title">
+        <div class="eyebrow">07 · Защита</div>
+        <h2 id="resistance-title">Сопротивления, слабости и броня</h2>
+        <p>Сопротивление уменьшает <strong>и элементальный урон, и накопление</strong>. Слабость увеличивает оба значения. Стандартные теги существ дают <code>+0.5</code> сопротивления или <code>−0.5</code> слабости.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Влияние сопротивления">
+          <table>
+            <caption>Пример: входной урон 10, накопление 20; без других модификаторов.</caption>
+            <thead><tr><th scope="col">Итоговое сопротивление</th><th scope="col">Урон</th><th scope="col">Очки</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Слабость −0.5</th><td>15</td><td>30</td></tr>
+              <tr><th scope="row">Нейтральное 0</th><td>10</td><td>20</td></tr>
+              <tr><th scope="row">Сопротивление +0.5</th><td>5</td><td>10</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>К базовому сопротивлению добавляются атрибуты цели и элементальные сопротивления надетой брони; снижение сопротивления со стороны атакующего вычитается. Итог ограничивается <code>[-0.99, 0.99]</code>. Для каждого слота складываются данные типа брони и бонусы конкретного предмета; сумма брони также ограничивается этим диапазоном.</p>
+        <p>Например, стандартный кожаный шлем даёт <code>+0.02</code> сопротивления электричеству и <code>+0.01</code> льду. Элементальная защита — отдельный параметр: её нельзя определить только по обычным очкам брони Minecraft.</p>
+        <details>
+          <summary>Примеры сопротивлений существ из стандартных тегов</summary>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Примеры сопротивлений мобов">
+            <table>
+              <caption>Примеры, а не полный список. Датапаки могут изменить состав тегов.</caption>
+              <thead><tr><th scope="col">Элемент</th><th scope="col">Сопротивление +0.5</th><th scope="col">Слабость −0.5</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">FIRE</th><td>Ифрит, магмовый куб, страйдер</td><td>Снежный голем, зомби, утопленник</td></tr>
+                <tr><th scope="row">PHYSICAL</th><td>Черепаха, броненосец, железный голем</td><td>Слизень, фантом, досаждатель</td></tr>
+                <tr><th scope="row">WIND</th><td>Фантом, вихрь, гаст</td><td>Черепаха, нюхач, разоритель</td></tr>
+                <tr><th scope="row">EARTH</th><td>Шалкер, железный голем, хранитель</td><td>Гаст, фантом, дракон Края</td></tr>
+                <tr><th scope="row">WATER</th><td>Страж, аксолотль, утопленник</td><td>Ифрит, снежный голем, страйдер</td></tr>
+                <tr><th scope="row">ICE</th><td>Снежный голем, зимогор, белый медведь</td><td>Ифрит, магмовый куб, вихрь</td></tr>
+                <tr><th scope="row">ELECTRIC</th><td>Крипер, странник Края, вихрь</td><td>Утопленник, черепаха, страж</td></tr>
+                <tr><th scope="row">ENERGY</th><td>Шалкер, хранитель, ведьма</td><td>Крипер, гаст</td></tr>
+                <tr><th scope="row">NATURAL</th><td>Пчела, волк, слизень</td><td>Житель, зомби, скелет</td></tr>
+                <tr><th scope="row">QUANTUM</th><td>Странник Края, шалкер, иссушитель</td><td>Житель, летучая мышь, тихоня</td></tr>
+                <tr><th scope="row">ETHER</th><td>Дракон Края, иссушитель, разбойник</td><td>Странник Края, шалкер, хранитель</td></tr>
+                <tr><th scope="row">LIGHT</th><td>Хранитель, иссушитель</td><td>Зомби, скелет, зоглин</td></tr>
+                <tr><th scope="row">SHADOW</th><td>Хранитель, иссушитель</td><td>Встроенный список пуст</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+        <details>
+          <summary>Из чего складывается урон обычной атаки</summary>
+          <div class="code-block">
+            <div class="code-header"><span>Упрощённая формула до резонанса и крита</span></div>
+            <pre><code>R = clamp(базовое сопротивление + сопротивление цели
+    + общая модификация сопротивления цели + защита брони
+    - элементальное снижение - общее снижение, -0.99, 0.99)
+
+D = текущий урон × доля урона стадии × (1 - R)
+    × (1 + входящий бонус цели)
+    × (1 + элементальный бонус атакующего + общий бонус атакующего)</code></pre>
+          </div>
+          <p>Если накоплено 100 очков, взрыв резонанса усиливает этот удар и накладывает эффект; затем может примениться соответствующий крит. Формула опускает промежуточные ограничения минимального урона и изменения других модов. Число над существом показывает расчёт Abloom; дальнейшие обработчики других модов могут изменить конечный результат.</p>
+        </details>
+      </section>
+
+      <section id="settings" aria-labelledby="settings-title">
+        <div class="eyebrow">08 · Интерфейс</div>
+        <h2 id="settings-title">Клиентские настройки</h2>
+        <p>Файл <code>config/abloom-client.toml</code> находится в каталоге игрового профиля. Настройки влияют на отображение у конкретного игрока. Перед редактированием закройте игру, затем запустите её снова.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Параметры клиентского конфига">
+          <table>
+            <caption>Группа TOML: <code>["Effect Display Settings"]</code>.</caption>
+            <thead><tr><th scope="col">Ключ</th><th scope="col">По умолчанию</th><th scope="col">Назначение и диапазон</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><code>render_scale</code></th><td>1.0</td><td>Масштаб иконок, 0.1–2.0.</td></tr>
+              <tr><th scope="row"><code>vertical_offset</code></th><td>0.0</td><td>Вертикальное смещение, −100–100.</td></tr>
+              <tr><th scope="row"><code>horizontal_offset</code></th><td>0.0</td><td>Горизонтальное смещение, −5–5.</td></tr>
+              <tr><th scope="row"><code>show_self_potion</code></th><td>false</td><td>Показывать собственные эффекты в надголовном отображении.</td></tr>
+              <tr><th scope="row"><code>show_other_potion</code></th><td>true</td><td>Показывать эффекты других существ.</td></tr>
+              <tr><th scope="row"><code>blink_on_low_duration</code></th><td>true</td><td>Мигание иконки перед окончанием эффекта.</td></tr>
+              <tr><th scope="row"><code>max_distance</code></th><td>64.0</td><td>Максимальная дистанция иконок, 8–128 блоков.</td></tr>
+              <tr><th scope="row"><code>max_distance_without_line_of_sight</code></th><td>0.0</td><td>Дистанция отображения без прямой видимости, 0–64 блока.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Настройки чисел урона">
+          <table>
+            <caption>Группа TOML: <code>["Damage Display Settings"]</code>.</caption>
+            <thead><tr><th scope="col">Ключ</th><th scope="col">По умолчанию</th><th scope="col">Назначение</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><code>enableDamageNumbers</code></th><td>true</td><td>Числа урона.</td></tr>
+              <tr><th scope="row"><code>enableStatusTexts</code></th><td>true</td><td>Текст срабатывания резонанса и конверсии.</td></tr>
+              <tr><th scope="row"><code>damageNumberSpawnRadius</code></th><td>48</td><td>Дистанция появления чисел, 1–128 блоков.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Серверный config spec в этой версии не содержит параметров баланса. Меняйте оружие, броню, элементы и теги через датапаки.</p>
+      </section>
+
+      <section id="datapacks" aria-labelledby="datapacks-title">
+        <div class="eyebrow">09 · Настройка сборки</div>
+        <h2 id="datapacks-title">Создание датапака</h2>
+        <p>Датапак позволяет изменить существующий предмет или добавить свой элемент без Java-кода. Для Minecraft 1.21.1 используйте <code>pack_format: 48</code>. Ниже <code>my_pack</code> — пример namespace; используйте строчные латинские буквы, цифры, подчёркивания и допустимые символы resource location.</p>
+        <div class="code-block">
+          <div class="code-header"><span>Структура папки &lt;мир&gt;/datapacks/abloom_tuning/</span></div>
+          <pre><code>abloom_tuning/
+├── pack.mcmeta
+└── data/
+    ├── my_pack/
+    │   ├── elemental_weapons/
+    │   │   └── blaze_rod.json
+    │   ├── armor_resistances/
+    │   │   └── leather_helmet.json
+    │   └── elemental_types/
+    │       └── blue_fire.json
+    └── abloom/
+        └── tags/
+            └── entity_type/
+                └── element_resistance/
+                    └── fire/
+                        └── resistance.json</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-header"><span>pack.mcmeta</span></div>
+          <pre><code class="language-json">{
+  "pack": {
+    "pack_format": 48,
+    "description": "Настройки Abloom API для моей сборки"
+  }
+}</code></pre>
+        </div>
+        <ol>
+          <li>Создайте папку датапака в <code>saves/&lt;мир&gt;/datapacks/</code> одиночной игры или <code>&lt;каталог мира сервера&gt;/datapacks/</code>.</li>
+          <li>Добавьте <code>pack.mcmeta</code> и нужные JSON-файлы. При упаковке в ZIP файлы <code>pack.mcmeta</code> и <code>data</code> должны лежать в корне архива.</li>
+          <li>Выполните <code>/reload</code>, затем <code>/datapack list enabled</code>. Если пакет выключен, включите его через <code>/datapack enable</code> с подсказкой имени в игре.</li>
+          <li>Проверьте подсказку предмета и фактический бой. Ошибки разбора и сообщения загрузчиков Abloom находятся в <code>logs/latest.log</code>.</li>
+        </ol>
+        <p>При загрузке мира и <code>/reload</code> данные применяются в порядке: <strong>пользовательские элементы → оружие → броня</strong>. Сервер отправляет снимок этих данных подключённым игрокам; новый игрок получает его при входе. Сам датапак достаточно установить на сервере или в одиночном мире.</p>
+        <div class="callout note">
+          <strong>Как переопределить встроенный файл</strong>
+          <p>Для предсказуемой замены используйте тот же путь ресурса. Например, файл <code>data/abloom/elemental_weapons/diamond_sword.json</code> в вашем пакете заменит встроенный файл при достаточном приоритете пакета. Определение указывает целевой предмет через <code>item</code>; храните одно активное определение на предмет, чтобы не зависеть от порядка разных файлов.</p>
+        </div>
+        <p>Оружейные определения из ресурсов модов восстанавливаются перед наложением активных overrides. Если удалить override и выполнить <code>/reload</code>, для встроенного оружия вернутся исходные данные. Java-регистрации хранятся отдельно, при наличии данных датапака приоритет имеет датапак.</p>
+      </section>
+
+      <section id="weapon-json" aria-labelledby="weapon-json-title">
+        <div class="eyebrow">10 · JSON оружия</div>
+        <h2 id="weapon-json-title">Назначение элемента предмету</h2>
+        <p>Этот пример делает обычный стержень ифрита огненным оружием с исходным накоплением 25 за удар. Он настраивает элементальные свойства существующего предмета; его базовый урон и поведение Minecraft задаёт отдельно.</p>
+        <div class="code-block">
+          <div class="code-header"><span>data/my_pack/elemental_weapons/blaze_rod.json</span></div>
+          <pre><code class="language-json">{
+  "item": "minecraft:blaze_rod",
+  "base_element": "FIRE",
+  "accumulation_multiplier": 25.0,
+  "crit_chance": 0.25,
+  "crit_damage": 1.0,
+  "resonance_frequency": 60
+}</code></pre>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Поля JSON оружия">
+          <table>
+            <thead><tr><th scope="col">Поле</th><th scope="col">По умолчанию</th><th scope="col">Смысл</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><code>item</code></th><td>Обязательно</td><td>ID существующего предмета, например <code>minecraft:blaze_rod</code>.</td></tr>
+              <tr><th scope="row"><code>base_element</code></th><td>PHYSICAL</td><td>Базовый элемент предмета и подсказки. Урон конкретной стадии использует её элемент с учётом overrides.</td></tr>
+              <tr><th scope="row"><code>accumulation_multiplier</code></th><td>1.0</td><td>Исходные очки накопления для оружия без стадий. Значение <code>25</code> означает 25 очков до модификаторов.</td></tr>
+              <tr><th scope="row"><code>crit_chance</code></th><td>0.0</td><td>Доля шанса: <code>0.25</code> = 25%.</td></tr>
+              <tr><th scope="row"><code>crit_damage</code></th><td>0.0</td><td>Добавочный критический урон: <code>1.0</code> = +100% к урону критического удара.</td></tr>
+              <tr><th scope="row"><code>resonance_frequency</code></th><td>0.0</td><td>Частота резонанса, увеличивающая множитель: <code>60</code> = +0.60.</td></tr>
+              <tr><th scope="row"><code>stages</code></th><td>Нет стадий</td><td>Объект с последовательными ключами <code>"1"</code>–<code>"6"</code> либо массив стадий.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Оружие с двумя стадиями</h3>
+        <p>Первый удар наносит 20% входного урона физическим элементом и добавляет 10 исходных очков. Второй наносит 100% огненного урона и добавляет 35 очков огня. Затем серия повторяется, если пауза не сбросила прогрессию.</p>
+        <div class="code-block">
+          <div class="code-header"><span>data/abloom/elemental_weapons/fire_stick.json · пример замены</span></div>
+          <pre><code class="language-json">{
+  "item": "abloom:fire_stick",
+  "base_element": "FIRE",
+  "crit_chance": 0.5,
+  "crit_damage": 1.0,
+  "resonance_frequency": 125,
+  "stages": {
+    "1": {
+      "element": "PHYSICAL",
+      "accumulation_multiplier": 10.0,
+      "damage_multiplier": 0.2
+    },
+    "2": {
+      "element": "FIRE",
+      "accumulation_multiplier": 35.0,
+      "damage_multiplier": 1.0
+    }
+  }
+}</code></pre>
+        </div>
+        <p>У стадий значения по умолчанию: <code>element: "PHYSICAL"</code>, <code>accumulation_multiplier: 1.0</code>, <code>damage_multiplier: 1.0</code>. Нумеруйте объект без пропусков с 1: стадии после разрыва последовательности отбрасываются. В массиве порядок элементов задаёт порядок стадий.</p>
+        <div class="callout note">
+          <p><strong>Общие поля храните в корне JSON.</strong> Критические параметры и частота резонанса относятся ко всему оружию. Старый формат разрешает некоторые общие поля внутри <code>stages</code>, однако вложенное <code>resonance_frequency</code> не читается. В новых файлах используйте формат из примеров выше.</p>
+        </div>
+      </section>
+
+      <section id="armor-tags" aria-labelledby="armor-tags-title">
+        <div class="eyebrow">11 · JSON защиты</div>
+        <h2 id="armor-tags-title">Броня и сопротивления существ</h2>
+        <h3>Сопротивления предмета брони</h3>
+        <div class="code-block">
+          <div class="code-header"><span>data/abloom/armor_resistances/leather_helmet.json · пример замены</span></div>
+          <pre><code class="language-json">{
+  "item": "minecraft:leather_helmet",
+  "resistances": {
+    "ELECTRIC": 0.10,
+    "ICE": 0.05,
+    "FIRE": -0.05
+  }
+}</code></pre>
+        </div>
+        <p>Здесь шлем даёт +10% сопротивления электричеству, +5% льду и −5% огню. Отрицательное число создаёт уязвимость. Сопротивления надетых частей складываются; для разумных конфигураций используйте значения в диапазоне <code>[-0.99, 0.99]</code>. Карта этого определения заменяет конфигурацию предмета, поэтому перечислите все нужные элементы.</p>
+        <h3>Теги типов существ</h3>
+        <p>Для встроенного огня основной путь тега сопротивления — <code>data/abloom/tags/entity_type/element_resistance/fire/resistance.json</code>. В Minecraft 1.21.1 каталог называется <code>entity_type</code> в единственном числе.</p>
+        <div class="code-block">
+          <div class="code-header"><span>data/abloom/tags/entity_type/element_resistance/fire/resistance.json</span></div>
+          <pre><code class="language-json">{
+  "replace": false,
+  "values": [
+    "minecraft:creeper"
+  ]
+}</code></pre>
+        </div>
+        <p>Этот файл добавит крипера в огненное сопротивление <code>+0.5</code>. Для слабости используйте файл <code>weakness.json</code> в той же папке — он задаёт <code>−0.5</code>. <code>replace: false</code> дополняет тег, а <code>true</code> заменяет значения пакетов с меньшим приоритетом. Не помещайте один вид существа одновременно в оба тега элемента.</p>
+        <p>Для другого встроенного элемента замените <code>fire</code> его именем в нижнем регистре. Для пользовательского <code>my_pack:blue_fire</code> основной путь — <code>data/abloom/tags/entity_type/element_resistance/blue_fire/</code>: здесь используется path элемента. Поэтому custom-элементы с одинаковым path из разных namespace могут разделять эти теги.</p>
+      </section>
+
+      <section id="custom-elements" aria-labelledby="custom-elements-title">
+        <div class="eyebrow">12 · Расширение системы</div>
+        <h2 id="custom-elements-title">Собственный элемент через датапак</h2>
+        <p>Пользовательский элемент имеет свой ID, цвет, множитель и эффект резонанса. Можно использовать уже существующие эффекты Minecraft или модов. Следующий файл создаёт <code>my_pack:blue_fire</code> с огненными атрибутами и Горением при резонансе.</p>
+        <div class="code-block">
+          <div class="code-header"><span>data/my_pack/elemental_types/blue_fire.json</span></div>
+          <pre><code class="language-json">{
+  "element_id": "my_pack:blue_fire",
+  "color": "0x4488FF",
+  "element_translation_key": "element.my_pack.blue_fire",
+  "resonance_translation_key": "resonance.my_pack.blue_fire",
+  "base_element": "FIRE",
+  "can_resonance_accumulation": true,
+  "resonance_dmg_multiplier": 1.5,
+  "resonance_effect": {
+    "effect": "abloom:burn",
+    "config": {
+      "duration": 240,
+      "amplifier": 0
+    }
+  },
+  "resonance_display_effect": "abloom:fire_resonance"
+}</code></pre>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Поля пользовательского элемента">
+          <table>
+            <thead><tr><th scope="col">Поле</th><th scope="col">Правило</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><code>element_id</code></th><td>Обязательный ID с namespace. Используйте полное имя во всех ссылках на элемент.</td></tr>
+              <tr><th scope="row"><code>color</code></th><td>Строка <code>"0xRRGGBB"</code> или десятичное число. По умолчанию белый.</td></tr>
+              <tr><th scope="row"><code>base_element</code></th><td>Направляет поиск атрибутов на базовый элемент. Сам по себе не копирует эффект резонанса.</td></tr>
+              <tr><th scope="row"><code>resonance_dmg_multiplier</code></th><td>Явный множитель взрыва резонанса. Без него берётся множитель встроенного base element, иначе 1.0.</td></tr>
+              <tr><th scope="row"><code>can_resonance_accumulation</code></th><td>По умолчанию true. В beta.40 значение false блокирует эффект и усиление custom-взрыва резонанса, но общие ветки могут продолжать добавлять очки.</td></tr>
+              <tr><th scope="row"><code>resonance_effect</code></th><td>Необязательный эффект. Если указан, обязательны существующий ID, <code>config.duration &gt; 0</code> и <code>config.amplifier &gt;= 0</code>. Длительность в тиках, amplifier 0 означает первый уровень.</td></tr>
+              <tr><th scope="row"><code>resonance_display_effect</code></th><td>ID уже зарегистрированного эффекта для иконки. Затем проверяются <code>&lt;namespace&gt;:&lt;path&gt;_resonance</code>, эффект резонанса и цветной квадрат.</td></tr>
+              <tr><th scope="row"><code>override_damage_types</code></th><td>Необязательный массив существующих ID типов урона, которые нужно сопоставить элементу, например <code>["minecraft:magic"]</code>.</td></tr>
+              <tr><th scope="row"><code>element_translation_key</code><br><code>resonance_translation_key</code></th><td>Ключи имени элемента и текста резонанса. Переводы поставляются клиентским ресурс-паком или ресурсами мода.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Назначьте новый элемент оружию</h3>
+        <p>Для проверки замените ранее созданный <code>blaze_rod.json</code> этим содержимым и выполните <code>/reload</code>:</p>
+        <div class="code-block">
+          <div class="code-header"><span>data/my_pack/elemental_weapons/blaze_rod.json</span></div>
+          <pre><code class="language-json">{
+  "item": "minecraft:blaze_rod",
+  "base_element": "my_pack:blue_fire",
+  "accumulation_multiplier": 25.0,
+  "crit_chance": 0.25,
+  "crit_damage": 1.0,
+  "resonance_frequency": 60
+}</code></pre>
+        </div>
+        <p>При частоте резонанса 60 итоговый множитель этого элемента равен <code>1.5 + 0.6 = 2.1</code>. Элемент загружается раньше оружия, поэтому ссылка разрешается в той же перезагрузке.</p>
+        <h3>Переводы</h3>
+        <p>В клиентском ресурс-паке добавьте файл <code>assets/my_pack/lang/ru_ru.json</code>. Для других языков создайте соответствующие файлы, например <code>en_us.json</code>. Ресурс-пак устанавливается отдельно от серверного датапака и использует собственный <code>pack.mcmeta</code> формата ресурс-паков Minecraft 1.21.1 — <strong>34</strong>.</p>
+        <div class="code-block">
+          <div class="code-header"><span>assets/my_pack/lang/ru_ru.json · внутри ресурс-пака</span></div>
+          <pre><code class="language-json">{
+  "element.my_pack.blue_fire": "Синее пламя",
+  "resonance.my_pack.blue_fire": "СИНЕЕ ПЛАМЯ!"
+}</code></pre>
+        </div>
+        <div class="callout note">
+          <strong>Что JSON создаёт автоматически</strong>
+          <p>Описание регистрирует элемент Abloom, но не новые Minecraft-предметы, атрибуты или <code>MobEffect</code>. Сгенерированное имя damage type — <code>my_pack:blue_fire_dmg</code> — также требует отдельного файла <code>data/my_pack/damage_type/blue_fire_dmg.json</code>, если этот тип нужен источникам урона Minecraft. Для оружейного примера выше собственный damage type не требуется.</p>
+        </div>
+        <p class="small">Теги и иконки пользовательских элементов ссылаются на существующие записи. Неоднозначный короткий alias может не разрешиться; всегда пишите <code>my_pack:blue_fire</code>.</p>
+      </section>
+
+      <section id="commands" aria-labelledby="commands-title">
+        <div class="eyebrow">13 · Проверка в игре</div>
+        <h2 id="commands-title">Полезные команды</h2>
+        <p>Используются стандартные команды Minecraft с ID мода. Для них нужны читы в одиночной игре или соответствующие права на сервере. В серверной консоли заменяйте <code>@s</code> именем игрока.</p>
+        <div class="code-block">
+          <div class="code-header"><span>Выдача предметов и проверка эффектов · длительность /effect в секундах</span></div>
+          <pre><code class="language-mcfunction">/give @s abloom:water_stick
+/give @s abloom:wind_stick
+/give @s abloom:prismatic_stick
+/give @s minecraft:blaze_rod
+/effect give @s abloom:resonance_gain 60 0
+/effect give @s abloom:critical_gain 60 0
+/effect clear @s abloom:resonance_gain</code></pre>
+        </div>
+        <p>Уровень эффекта в команде отсчитывается от 0: последний аргумент <code>0</code> означает первый уровень. В JSON эффектов длительность задаётся в тиках, тогда как у <code>/effect give</code> — в секундах.</p>
+        <div class="code-block">
+          <div class="code-header"><span>Пример независимого крита резонанса</span></div>
+          <pre><code class="language-mcfunction">/attribute @s abloom:resonance_crit_chance base set 0.5
+/attribute @s abloom:resonance_crit_dmg base set 1.0</code></pre>
+        </div>
+        <p>Команды задают 50% шанса резонансного крита с бонусом +100%. Чтобы вернуть стандартные базовые значения, установите для обоих атрибутов <code>0</code>.</p>
+        <details>
+          <summary>Выдать один элементальный предмет без датапака</summary>
+          <p>В Minecraft 1.21.1 данные конкретного предмета задаются через <code>minecraft:custom_data</code>. Пример выдаёт обычную палку с ледяным элементом и накоплением 25:</p>
+          <div class="code-block">
+            <div class="code-header"><span>Синтаксис компонентов ItemStack для 1.21.1</span></div>
+            <pre><code class="language-mcfunction">/give @s minecraft:stick[minecraft:custom_data={element_type:"ICE",accum_points:25.0f,crit_chance:0.25f,crit_damage:1.0f,resonance_frequency:60.0f}]</code></pre>
+          </div>
+          <p>Значения критического урона и частоты резонанса из компонента складываются с данными типа предмета. Для проверки используйте предмет без стадий; у оружия со стадиями фактический элемент удара выбирается стадией и последующими overrides.</p>
+        </details>
+      </section>
+
+      <section id="java-api" aria-labelledby="java-api-title">
+        <div class="eyebrow">14 · Интеграция с модом</div>
+        <h2 id="java-api-title">Основные вызовы Java API</h2>
+        <p>Примеры рассчитаны на <strong>NeoForge 1.21.1</strong> и Java 21. Добавьте JAR Abloom API как зависимость разработки и зависимость вашего мода в <code>META-INF/neoforge.mods.toml</code>. В окружении запуска тоже должен присутствовать Abloom API.</p>
+        <div class="code-block">
+          <div class="code-header"><span>build.gradle · локальный JAR в папке libs вашего мода</span></div>
+          <pre><code class="language-groovy">dependencies {
+    implementation files("libs/Abloom-API-1.0.0-beta.40+1.21.1-neoforge.jar")
+}</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-header"><span>META-INF/neoforge.mods.toml · замените yourmod на ID своего мода</span></div>
+          <pre><code class="language-toml">[[dependencies.yourmod]]
+modId="abloom"
+type="required"
+versionRange="[1.0.0-beta.40+1.21.1-neoforge]"
+ordering="AFTER"
+side="BOTH"</code></pre>
+        </div>
+        <p class="small">Точное ограничение выше фиксирует описанную версию. Для распространения интеграции укажите диапазон версий, совместимость с которым вы проверили. Локальный файл JAR должен иметь имя из вашей сборки.</p>
+        <h3>Регистрация оружия и брони</h3>
+        <p>Зарегистрируйте обработчик common setup на шине событий своего мода: <code>modEventBus.addListener(AbloomIntegration::onCommonSetup)</code>. Выполняйте регистрации после создания предметов, например через <code>event.enqueueWork</code>.</p>
+        <div class="code-block">
+          <div class="code-header"><span>AbloomIntegration.java · минимальный обработчик</span></div>
+          <pre><code class="language-java">import com.auranite.abloom.registries.ArmorResistanceRegistry;
+import com.auranite.abloom.registries.ElementalWeaponRegistry;
+import com.auranite.abloom.util.ElementType;
+import net.minecraft.world.item.Items;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+
+public final class AbloomIntegration {
+    public static void onCommonSetup(FMLCommonSetupEvent event) {
+        event.enqueueWork(() -&gt; {
+            ElementalWeaponRegistry.registerWeapon(
+                Items.BLAZE_ROD, ElementType.FIRE,
+                25.0f, 0.25f, 1.0f, 60.0f
+            );
+            ArmorResistanceRegistry.registerArmor(
+                Items.LEATHER_HELMET, ElementType.ICE, 0.10f
+            );
+        });
+    }
+}</code></pre>
+        </div>
+        <p>Аргументы оружия после элемента: накопление, критический шанс, критический урон, частота резонанса. Если на предмет уже есть активная конфигурация датапака, она имеет приоритет над Java-регистрацией. Поэтому изменение встроенной брони чаще удобнее делать JSON-файлом.</p>
+        <h3>Нанести урон и управлять накоплением</h3>
+        <p>Следующий фрагмент выполняется в вашей серверной игровой логике; <code>target</code> и <code>attacker</code> — существующие <code>LivingEntity</code>.</p>
+        <div class="code-block">
+          <div class="code-header"><span>Импорты и фрагмент серверного метода</span></div>
+          <pre><code class="language-java">import com.auranite.abloom.handler.ElementDamageHandler;
+import com.auranite.abloom.util.ElementType;
+import com.auranite.abloom.util.IElementalType;
+
+// Внутри метода: 8 единиц исходного урона, 20 исходных очков.
+if (!target.level().isClientSide) {
+    IElementalType element = ElementType.FIRE;
+    ElementDamageHandler.dealElementDamage(
+        target, element, 8.0f, 20.0f, attacker
+    );
+
+    int points = ElementDamageHandler.getElementPoints(target, element);
+    int progress = ElementDamageHandler.getAccumulationProgress(target, element);
+
+    ElementDamageHandler.addElementPoints(target, element, 10);
+    ElementDamageHandler.resetElementPoints(target, element);
+}</code></pre>
+        </div>
+        <p><code>dealElementDamage</code> обрабатывает урон и вызывает <code>hurt</code> под защитой от повторного элементального расчёта. Не вызывайте его дополнительно для того же обычного удара, уже обрабатываемого Abloom через событие.</p>
+        <p><code>addElementPoints</code> учитывает базовое сопротивление и синхронизирует очки, но сам не вызывает взрыв резонанса при достижении порога. <code>triggerShatteredResonanceExplosion</code> запускает особый взрыв резонанса с эффектом половинной длительности и возвращает рассчитанное значение урона; сам по себе этот helper не вызывает <code>hurt</code>.</p>
+        <h3>Пользовательские элементы</h3>
+        <div class="code-block">
+          <div class="code-header"><span>Фрагмент серверной логики после загрузки данных</span></div>
+          <pre><code class="language-java">IElementalType.byName("my_pack:blue_fire").ifPresent(element -&gt; {
+    if (!target.level().isClientSide) {
+        ElementDamageHandler.dealElementDamage(
+            target, element, 6.0f, 15.0f, attacker
+        );
+    }
+});</code></pre>
+        </div>
+        <p>Для общего API используйте <code>IElementalType</code>. <code>byName</code> и <code>byDamageTypeId</code> возвращают <code>Optional</code> и поддерживают custom-типы. <code>fromName</code> и <code>ElementType.safeValueOf</code> подходят только встроенным элементам. Сравнивайте custom-типы через <code>equals</code>; после <code>/reload</code> получайте актуальную запись повторно.</p>
+        <h3>Изменить урон через callback</h3>
+        <div class="code-block">
+          <div class="code-header"><span>Регистрация один раз при инициализации интеграции</span></div>
+          <pre><code class="language-java">import com.auranite.abloom.util.DamageModificationManager;
+
+// Внутри обработчика инициализации: +10% после расчёта Abloom.
+DamageModificationManager.registerModifier(
+    (target, source, baseDamage, currentDamage) -&gt; currentDamage * 1.10f,
+    0
+);</code></pre>
+        </div>
+        <p>Приоритеты <code>&gt; 0</code> выполняются до элементального расчёта, <code>&lt;= 0</code> — после него. Внутри каждой группы больший приоритет идёт раньше; при равенстве сохраняется порядок регистрации. Стандартные значения: 300, 200, 0, −100, −300. Аннотация <code>@DamagePriority</code> не управляет выполнением callback.</p>
+        <p><code>baseDamage</code> — исходный урон, <code>currentDamage</code> — актуальный результат. Возвращайте изменение <code>currentDamage</code>, чтобы сохранять работу предыдущих модификаторов. Listener NeoForge имеет собственный <code>EventPriority.LOW</code>, отдельный от числовых callback-приоритетов.</p>
+        <h3>Снаряды и отображение</h3>
+        <ul>
+          <li><code>ElementalProjectileRegistry.registerProjectile(EntityType, IElementalType, float)</code> задаёт элемент и накопление типа снаряда; для классов есть <code>registerProjectileByClass</code>.</li>
+          <li>Для своего пути создания снаряда явно вызывайте <code>applyElementToProjectile(projectile, shooter)</code> или helpers <code>createAndLaunchElementalProjectile</code> / <code>createElementalProjectileWithOverride</code>. Одна запись attachment незарегистрированного типа не гарантирует, что getter признает его элементальным.</li>
+          <li><code>ElementDamageHandler.ENCHANTMENT_ELEMENT_MAP</code> позволяет добавить override для зачарования по <code>ResourceLocation</code>.</li>
+          <li>Серверный текст отправляйте через <code>ElementDamageHandler.spawnStatusText(entity, Component.translatable("yourmod.status"), 0x4488FF)</code>. Прямые обращения к <code>Minecraft</code> оставляйте клиентским классам.</li>
+        </ul>
+      </section>
+
+      <section id="limitations" aria-labelledby="limitations-title">
+        <div class="eyebrow">15 · Совместимость</div>
+        <h2 id="limitations-title">Особенности beta.40 для интеграций</h2>
+        <p>Эти детали важны при переносе чужих примеров или сравнении двух способов нанесения урона. Они описывают текущую реализацию.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Различия путей обработки урона">
+          <table>
+            <thead><tr><th scope="col">Поведение</th><th scope="col">Обычная атака / событие</th><th scope="col"><code>dealElementDamage</code></th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Атрибуты RESIST_MOD</th><td>Берутся с цели.</td><td>Берутся с атакующего, если он есть.</td></tr>
+              <tr><th scope="row">Стадии, Prism, Windswept</th><td>Участвуют в обработке.</td><td>Эти ветки не выполняются.</td></tr>
+              <tr><th scope="row">Усиление накопления атакующего</th><td>Применяется.</td><td>Не применяется.</td></tr>
+              <tr><th scope="row">Влажность</th><td>Умножает накопление оружия/снаряда.</td><td>Умножает сумму базовых и переданных очков.</td></tr>
+              <tr><th scope="row">Custom DamageSource</th><td>Определяется по входящему источнику и overrides.</td><td>Для вызова <code>hurt</code> используется <code>abloom:physical_dmg</code>, хотя элементальный расчёт сделан выбранным custom-типом.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li><code>setThreshold(...)</code> бросает <code>UnsupportedOperationException</code>: порог 100 — константа, изменить его конфигом нельзя.</li>
+          <li><code>resetAllElementPoints(...)</code> сбрасывает только встроенные элементы. Custom-элементы сбрасывайте отдельно через <code>resetElementPoints</code>.</li>
+          <li>У shattered resonance резонансный крит рассчитывается внутри helper и повторно в event-пути. Учитывайте это при настройке ненулевых резонансных критов.</li>
+          <li>Аргумент <code>allowOverride=false</code> у регистрации снарядов сейчас не исключает тип из набора допускающих override. Проверяйте фактическое поведение интеграции.</li>
+          <li>В <code>ElementalWeaponComponent.withElementAndAccum</code> и <code>removeElement</code> не используется результат <code>CustomData.update</code>. Для изменения конкретного стека проверяйте запись данных; надёжный прямой путь — <code>CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -&gt; { ... })</code> с теми же ключами.</li>
+          <li>Custom-элемент без зарегистрированного персонального атрибута или подходящего <code>base_element</code> может не получить глобальные элементальные бонусы. JSON сам не регистрирует Minecraft-атрибуты; персональных групп для <code>PRISMATIC</code> нет.</li>
+        </ul>
+        <details>
+          <summary>Справочник атрибутов Abloom</summary>
+          <p>Все ID имеют namespace <code>abloom</code>, имена в нижнем регистре, базовые значения 0. В группах ниже <code>&lt;element&gt;</code> — имя одного из 13 непризматических элементов, например <code>fire</code>.</p>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Атрибуты Abloom">
+            <table>
+              <thead><tr><th scope="col">ID без namespace</th><th scope="col">Диапазон</th><th scope="col">Назначение</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>crit_chance</code>, <code>resonance_crit_chance</code></th><td>−2…2</td><td>Шанс обычного / резонансного крита; расчёт ограничивает итог значениями 0…2.</td></tr>
+                <tr><th scope="row"><code>crit_dmg</code>, <code>resonance_crit_dmg</code></th><td>−10…10</td><td>Добавочный критический урон; расчёт ограничивает итог значениями 0…10.</td></tr>
+                <tr><th scope="row"><code>resonance_accumulation_buildup</code></th><td>−1…1</td><td>Накопление умножается на <code>1 + value</code>.</td></tr>
+                <tr><th scope="row"><code>resonance_frequency_bonus</code></th><td>−500…500</td><td>Прибавка к частоте резонанса оружия.</td></tr>
+                <tr><th scope="row"><code>&lt;element&gt;_dmg_bonus</code>, <code>dmg_bonus</code></th><td>−1…1</td><td>Элементальный и общий бонус исходящего урона.</td></tr>
+                <tr><th scope="row"><code>&lt;element&gt;_resist_mod</code>, <code>all_resist_mod</code></th><td>−1…1</td><td>Элементальная и общая модификация сопротивления.</td></tr>
+                <tr><th scope="row"><code>&lt;element&gt;_res_shred</code>, <code>all_res_shred</code></th><td>0…1</td><td>Снижение сопротивления цели атакующим.</td></tr>
+                <tr><th scope="row"><code>incoming_dmg</code></th><td>−1…1</td><td>Модификатор входящего урона цели.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <section id="faq" aria-labelledby="faq-title">
+        <div class="eyebrow">16 · Если что-то не работает</div>
+        <h2 id="faq-title">Решение частых проблем</h2>
+        <details>
+          <summary>Мод есть, но числа урона или иконки не видны</summary>
+          <p>Проверьте клиентский конфиг: <code>enableDamageNumbers</code>, <code>enableStatusTexts</code>, <code>show_other_potion</code> и расстояния. Собственные надголовные эффекты по умолчанию скрыты через <code>show_self_potion: false</code>. Иконки за препятствием при стандартной настройке также скрыты.</p>
+          <p>Числа отправляются отслеживающим цель игрокам, а их показ ограничен задержкой 5 тиков на цель. Очень частые тики урона могут отображаться реже, чем выполняются.</p>
+        </details>
+        <details>
+          <summary>Накопление растёт медленно или сбрасывается</summary>
+          <p>Проверьте сопротивление моба, броню, атрибуты, фактический элемент стадии и зачарования в обеих руках. Шкала отдельная для каждого элемента и цели; после примерно 15 секунд без соответствующего урона она сбрасывается. Малые значения после округления могут давать 0 очков.</p>
+          <p>У призматического урона и обычной Prism-конверсии очки не добавляются. У оружия без подходящих данных накопление может отсутствовать.</p>
+        </details>
+        <details>
+          <summary>Датапак не появился или JSON не применился</summary>
+          <p>Проверьте корень пакета: рядом должны лежать <code>pack.mcmeta</code> и <code>data</code>. Используйте формат 48, правильный каталог мира, UTF-8 и JSON без комментариев и завершающих запятых. Проверьте <code>/datapack list enabled</code>, выполните <code>/reload</code> и прочитайте ошибки Abloom в <code>logs/latest.log</code>.</p>
+          <p>Проверьте ID предмета в <code>item</code>, регистр встроенных элементов и последовательную нумерацию стадий с 1. При конфликтах используйте точный путь заменяемого ресурса и убедитесь в приоритете пакета.</p>
+        </details>
+        <details>
+          <summary>Частота резонанса в JSON указана, но урон резонанса не меняется</summary>
+          <p>Перенесите <code>resonance_frequency</code> в корень JSON. Вложенное поле внутри <code>stages</code> игнорируется. Частота резонанса увеличивает урон взрыва резонанса, а не обычного удара.</p>
+        </details>
+        <details>
+          <summary>Вместо названия custom-элемента показывается ключ перевода</summary>
+          <p>Установите ресурс-пак с <code>assets/&lt;namespace&gt;/lang/ru_ru.json</code> на клиенте и проверьте совпадение ключей. Серверный датапак не поставляет клиентские переводы. Для поиска элемента используйте полное имя с namespace; короткое имя при неоднозначности не разрешается.</p>
+        </details>
+        <details>
+          <summary>Эффект применён командой, но резонансного удара не было</summary>
+          <p><code>/effect give</code> добавляет только эффект. Взрыв резонанса с усилением удара и пороговым эффектом срабатывает при достижении 100 очков в обработчике урона. Служебные эффекты <code>*_resonance</code> служат иконками и не запускают взрыв резонанса.</p>
+        </details>
+        <details>
+          <summary>Как проверить конфигурацию перед публикацией сборки</summary>
+          <p>Сравните обычный удар и взрыв резонанса по нейтральной цели, затем по цели с сопротивлением и слабостью. Проверьте броню, стадии после паузы, криты, Влажность, Выветривание и Призму. Для custom-элемента проверьте перевод, эффект и иконку.</p>
+          <p>После изменения данных выполните <code>/reload</code>, удалите override и убедитесь в восстановлении стандартных значений. Подключите новый клиент к серверу, чтобы проверить синхронизацию. Для Java-интеграции отдельно проверяйте выделенный сервер.</p>
+        </details>
+      </section>
+
+      <footer>
+        <p><strong>Abloom API</strong> · Auranite Studio · GPLv3<br>Руководство для 1.0.0-beta.40+1.21.1-neoforge. Описание сверено с исходниками обработчиков, реестров, загрузчиков JSON и клиентского конфига.</p>
+        <a href="#overview">К началу страницы ↑</a>
+        <a href="https://github.com/Auranite-Studio/Abloom-API">Исходный код проекта</a>
+        <p>Страница работает локально и не требует внешних библиотек или подключения к интернету. Содержание доступно без JavaScript.</p>
+      </footer>
+    </main>
+  </div>
+  <div class="sr-only" id="copy-status" role="status" aria-live="polite"></div>
+  <script>
+    (() => {
+      "use strict";
+
+      const root = document.documentElement;
+      const themeButton = document.getElementById("theme-toggle");
+      const darkPreference = window.matchMedia("(prefers-color-scheme: dark)");
+      try {
+        const savedTheme = localStorage.getItem("abloom-guide-theme");
+        if (savedTheme === "light" || savedTheme === "dark") root.dataset.theme = savedTheme;
+      } catch { /* Local storage can be unavailable when opening a file directly. */ }
+
+      const isDark = () => root.dataset.theme ? root.dataset.theme === "dark" : darkPreference.matches;
+      const updateThemeLabel = () => {
+        themeButton.textContent = isDark() ? "Светлая тема" : "Тёмная тема";
+      };
+      updateThemeLabel();
+      themeButton.hidden = false;
+      themeButton.addEventListener("click", () => {
+        root.dataset.theme = isDark() ? "light" : "dark";
+        try { localStorage.setItem("abloom-guide-theme", root.dataset.theme); } catch { /* Optional preference. */ }
+        updateThemeLabel();
+      });
+      darkPreference.addEventListener("change", updateThemeLabel);
+
+      const printButton = document.getElementById("print-button");
+      let printDetails = [];
+      window.addEventListener("beforeprint", () => {
+        printDetails = Array.from(document.querySelectorAll("details"), detail => ({ detail, open: detail.open }));
+        printDetails.forEach(({ detail }) => { detail.open = true; });
+      });
+      window.addEventListener("afterprint", () => {
+        printDetails.forEach(({ detail, open }) => { detail.open = open; });
+        printDetails = [];
+      });
+      printButton.hidden = false;
+      printButton.addEventListener("click", () => window.print());
+
+      const filter = document.getElementById("element-filter");
+      const rows = Array.from(document.querySelectorAll(".element-row"));
+      document.getElementById("element-filter-controls").hidden = false;
+      filter.addEventListener("input", () => {
+        const query = filter.value.trim().toLocaleLowerCase("ru").replaceAll("ё", "е");
+        let visible = 0;
+        rows.forEach(row => {
+          const text = row.textContent.toLocaleLowerCase("ru").replaceAll("ё", "е");
+          row.hidden = !text.includes(query);
+          if (!row.hidden) visible++;
+        });
+        document.getElementById("element-count").textContent = `Показано: ${visible} из ${rows.length}`;
+        document.getElementById("element-empty").hidden = visible !== 0;
+      });
+
+      const copyStatus = document.getElementById("copy-status");
+      document.querySelectorAll(".code-block").forEach(block => {
+        const code = block.querySelector("pre code");
+        const header = block.querySelector(".code-header");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "copy-button";
+        button.textContent = "Копировать";
+        button.setAttribute("aria-label", `Копировать: ${header.querySelector("span").textContent}`);
+        header.append(button);
+        button.addEventListener("click", async () => {
+          try {
+            if (!navigator.clipboard || !window.isSecureContext) throw new Error("Clipboard unavailable");
+            await navigator.clipboard.writeText(code.textContent);
+            button.textContent = "Скопировано";
+            copyStatus.textContent = "Пример скопирован в буфер обмена.";
+            window.setTimeout(() => { button.textContent = "Копировать"; }, 2000);
+          } catch {
+            const range = document.createRange();
+            range.selectNodeContents(code);
+            const selection = window.getSelection();
+            if (selection) {
+              selection.removeAllRanges();
+              selection.addRange(range);
+            }
+            copyStatus.textContent = "Пример выделен. Нажмите Ctrl+C или используйте команду копирования браузера.";
+          }
+        });
+      });
+
+      if ("IntersectionObserver" in window) {
+        const links = Array.from(document.querySelectorAll(".toc a"));
+        const observer = new IntersectionObserver(entries => {
+          const visible = entries.filter(entry => entry.isIntersecting);
+          if (visible.length === 0) return;
+          const activeId = visible[0].target.id;
+          links.forEach(link => {
+            if (link.hash === `#${activeId}`) link.setAttribute("aria-current", "location");
+            else link.removeAttribute("aria-current");
+          });
+        }, { rootMargin: "0px 0px -65% 0px", threshold: 0 });
+        document.querySelectorAll("main section").forEach(section => observer.observe(section));
+      }
+    })();
+  </script>
+</body>
+</html>
