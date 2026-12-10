@@ -3,10 +3,12 @@ package com.auranite.abloom.client;
 import com.auranite.abloom.config.AbloomConfig;
 import com.auranite.abloom.handler.DamageNumbersHandler;
 import com.auranite.abloom.util.IElementalType;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -45,6 +47,27 @@ public class DamageNumbersImpl implements DamageNumbersHandler {
       damageColors.put("LIGHT", 0xFFF1A5);
       damageColors.put("SHADOW", 0x4B0082);
       damageColors.put("PRISMATIC", 0xFFFFFF);
+   }
+
+   private static TextParticle createDamageParticle(ClientLevel world, Entity entity, Camera camera) {
+      RandomSource random = world.random;
+      Vec3 sideways = new Vec3(camera.getLeftVector());
+      double sideOffset = (random.nextDouble() - 0.5) * 0.4;
+      double sideSpeed = (0.025 + random.nextDouble() * 0.03) * (random.nextBoolean() ? 1.0 : -1.0);
+      double upwardSpeed = 0.09 + random.nextDouble() * 0.04;
+
+      Vec3 position = entity.position()
+              .add(0.0, entity.getBbHeight() + 0.15 + random.nextDouble() * 0.1, 0.0)
+              .add(sideways.scale(sideOffset));
+      Vec3 velocity = entity.getDeltaMovement().multiply(0.1, 0.0, 0.1)
+              .add(sideways.scale(sideSpeed))
+              .add(0.0, upwardSpeed, 0.0)
+              .scale(1.10);
+
+      TextParticle particle = new TextParticle(world, position, Vec3.ZERO);
+      // Apply the chosen velocity after Particle's constructor randomizes and normalizes it.
+      particle.setParticleSpeed(velocity.x, velocity.y, velocity.z);
+      return particle;
    }
 
    @Override
@@ -92,16 +115,7 @@ public class DamageNumbersImpl implements DamageNumbersHandler {
          }
       }
       
-      // Calculate particle position and velocity
-      Vec3 particlePos = entity.position().add(0.0F, entity.getBbHeight() + 0.25F, 0.0F);
-      Vec3 particleVelocity = entity.getDeltaMovement();
-      Vec3 cameraPos = client.gameRenderer.getMainCamera().getPosition();
-      Vec3 forward = entity.position().subtract(cameraPos).normalize()
-              .scale(entity.getBbWidth() * 10.0F);
-      particleVelocity = particleVelocity.subtract(forward.x, -20.0F, forward.z);
-      
-      // Create particle
-      TextParticle particle = new TextParticle(world, particlePos, particleVelocity);
+      TextParticle particle = createDamageParticle(world, entity, client.gameRenderer.getMainCamera());
       
       // Format damage text
       String text = String.format("%.1f", damage);
@@ -168,16 +182,7 @@ public class DamageNumbersImpl implements DamageNumbersHandler {
          }
       }
       
-      // Calculate particle position and velocity
-      Vec3 particlePos = entity.position().add(0.0F, entity.getBbHeight() + 0.25F, 0.0F);
-      Vec3 particleVelocity = entity.getDeltaMovement();
-      Vec3 cameraPos = client.gameRenderer.getMainCamera().getPosition();
-      Vec3 forward = entity.position().subtract(cameraPos).normalize()
-              .scale(entity.getBbWidth() * 10.0F);
-      particleVelocity = particleVelocity.subtract(forward.x, -20.0F, forward.z);
-      
-      // Create particle
-      TextParticle particle = new TextParticle(world, particlePos, particleVelocity);
+      TextParticle particle = createDamageParticle(world, entity, client.gameRenderer.getMainCamera());
       
       // Format damage text
       String text = String.format("%.1f", damage);

@@ -10,21 +10,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-
-/** Server-side damage/status packets and the damage number display cooldown. */
+/** Server-side damage/status packets. */
 final class ElementDamageDisplay {
-    private static final int COOLDOWN_TICKS = 5;
-    private static final Map<Integer, Long> DAMAGE_COOLDOWNS = new ConcurrentHashMap<>();
-
     private ElementDamageDisplay() {}
 
     static void showDamage(LivingEntity entity, CritResult result, IElementalType type, float resistance) {
-        long currentTime = entity.level().getGameTime();
-        Long lastTime = DAMAGE_COOLDOWNS.get(entity.getId());
-        if (lastTime != null && currentTime - lastTime < COOLDOWN_TICKS) return;
-        DAMAGE_COOLDOWNS.put(entity.getId(), currentTime);
         if (entity.level().isClientSide) return;
 
         PacketDistributor.sendToPlayersTrackingEntity(entity, new SpawnDamageNumberPacket(
@@ -58,11 +48,4 @@ final class ElementDamageDisplay {
         };
     }
 
-    static void removeEntity(LivingEntity entity) {
-        DAMAGE_COOLDOWNS.remove(entity.getId());
-    }
-
-    static void clear() {
-        DAMAGE_COOLDOWNS.clear();
-    }
 }

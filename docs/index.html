@@ -685,7 +685,7 @@ DamageModificationManager.registerModifier(
         <h2 id="troubleshooting-title">Common issues</h2>
         <details><summary>Damage numbers or icons are not visible</summary>
           <p>Check <code>enableDamageNumbers</code>, <code>enableStatusTexts</code>, <code>show_other_potion</code>, and distance settings in the client config. Above-entity effects on yourself are hidden by default with <code>show_self_potion: false</code>. Icons behind obstructions are also hidden under default settings.</p>
-          <p>Numbers are sent to players tracking the target, and a target has a 5-tick display cooldown. Rapid tick damage may therefore appear less often than it is applied.</p>
+          <p>Damage numbers are sent separately for each processed hit to players tracking the target. The client limits the number of active damage numbers according to Minecraft's particle setting: 256 for All, 64 for Decreased, or 16 for Minimal.</p>
         </details>
         <details><summary>Accumulation is slow or resets unexpectedly</summary>
           <p>Check the mob's resistance, armor, attributes, the active stage element, and enchantments in both hands. Gauges are separate per element and per target, and reset after about 15 seconds without matching damage. Small values can round down to 0.</p>

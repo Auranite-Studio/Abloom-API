@@ -1,7 +1,9 @@
 package com.auranite.abloom.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.auranite.abloom.AbloomMod;
+import net.minecraft.Util;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -11,11 +13,27 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4f;
 
+import java.util.function.Function;
+
 public class TextParticle extends Particle {
+   // Keep normal depth testing while preventing overlapping text from occluding other text.
+   private static final Function<RenderType, RenderType> TEXT_RENDER_TYPES = Util.memoize(original ->
+           new RenderType("abloom_text_particle", original.format(), original.mode(), original.bufferSize(),
+                   original.affectsCrumbling(), original.sortOnUpload(),
+                   () -> {
+                      original.setupRenderState();
+                      RenderSystem.depthMask(false);
+                   },
+                   () -> {
+                      original.clearRenderState();
+                      RenderSystem.depthMask(true);
+                   }) {});
+
    private String text;
    private boolean isPrismatic = false;
    private boolean isBreak = false;
@@ -26,8 +44,8 @@ public class TextParticle extends Particle {
 
    public TextParticle(ClientLevel world, Vec3 pos, Vec3 velocity) {
       super(world, pos.x, pos.y, pos.z, velocity.x, velocity.y, velocity.z);
-      this.friction = 0.99F;
-      this.gravity = 0.75F;
+      this.friction = 0.94F;
+      this.gravity = 0.185F;
       this.lifetime = 32;
       this.rCol = 1.0F;
       this.gCol = 1.0F;
@@ -80,22 +98,22 @@ public class TextParticle extends Particle {
       Minecraft client = Minecraft.getInstance();
       Font textRenderer = client.font;
       MultiBufferSource.BufferSource vertexConsumers = client.renderBuffers().bufferSource();
+      MultiBufferSource textBuffers = renderType -> vertexConsumers.getBuffer(TEXT_RENDER_TYPES.apply(renderType));
       float textX = (float)textRenderer.width(this.text) / -2.0F;
       float textY = 0.0F;
       int textColor;
       float finalAlpha = this.alpha;
+      float renderAge = ticksAlive + tickDelta;
       
       // Create bold component for rendering (bold without shadow)
       net.minecraft.network.chat.Component boldComponent = net.minecraft.network.chat.Component.literal(this.text).withStyle(Style.EMPTY.withBold(true));
       
       if (isPrismatic) {
-         // Rainbow color effect (old: ticksAlive * 20)
-         float hue = (ticksAlive * 20.0F) % 360.0F;
+         float hue = (renderAge * 20.0F) % 360.0F;
          int[] rgb = hsbToRgb((int)hue, 1.0F, 1.0F);
          textColor = (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
       } else if (isBreak && originalColor != 0) {
-         // Shimmer effect for Break damage (old formula)
-         double pulse = (Math.sin(ticksAlive * BREAK_SHIMMER_SPEED) + 1.0) / 2.0;
+         double pulse = (Math.sin(renderAge * BREAK_SHIMMER_SPEED) + 1.0) / 2.0;
          int r = (originalColor >> 16) & 0xFF;
          int g = (originalColor >> 8) & 0xFF;
          int b = originalColor & 0xFF;
@@ -107,25 +125,27 @@ public class TextParticle extends Particle {
          textColor = (new Color(this.rCol, this.gCol, this.bCol, this.alpha)).getValue();
       }
       
-      // Fade out at end (old: 70% of lifetime)
+      // Interpolate the fade between ticks to avoid visible steps in opacity.
       int fadeStartTick = (int)(lifetime * 0.7);
-      if (ticksAlive >= fadeStartTick) {
+      if (renderAge >= fadeStartTick) {
          int fadeTicks = lifetime - fadeStartTick;
-         int currentFadeTick = ticksAlive - fadeStartTick;
-         finalAlpha = 1.0f - ((float)currentFadeTick / (float)fadeTicks);
-         finalAlpha = Math.max(0.0f, Math.min(1.0f, finalAlpha));
+         float fadeAlpha = (lifetime - renderAge) / fadeTicks;
+         finalAlpha *= Math.max(0.0f, Math.min(1.0f, fadeAlpha));
       }
-      // Apply final alpha to color
-      if (finalAlpha < 1.0f) {
-         int a = (int)(finalAlpha * 255);
-         textColor = (a << 24) | (textColor & 0x00FFFFFF);
+      int opacity = (int)(finalAlpha * 255);
+      // Font treats alpha values below 4 as unspecified and makes them fully opaque.
+      if (opacity < 4) {
+         return;
       }
+      textColor = (opacity << 24) | (textColor & 0x00FFFFFF);
       
       try {
-         textRenderer.drawInBatch(boldComponent, textX, textY, textColor, false, matrix, vertexConsumers, DisplayMode.NORMAL, 0, 15728880);
-         vertexConsumers.endBatch();
+         textRenderer.drawInBatch(boldComponent, textX, textY, textColor, false, matrix, textBuffers, DisplayMode.NORMAL, 0, 15728880);
+         vertexConsumers.endLastBatch();
       } catch (Exception e) {
          AbloomMod.LOGGER.warn("Failed to render text particle: {}", e.getMessage());
+      } finally {
+         RenderSystem.depthMask(true);
       }
    }
 

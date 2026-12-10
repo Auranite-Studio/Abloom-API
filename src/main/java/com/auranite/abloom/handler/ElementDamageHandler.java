@@ -134,14 +134,12 @@ public class ElementDamageHandler {
     }
 
     private static void removeEntityState(LivingEntity entity) {
-        ElementDamageDisplay.removeEntity(entity);
         ResonanceHandler.removeEntity(entity);
         ResonanceAccumulator.removeEntity(entity);
         WeaponStageTracker.removeEntity(entity);
     }
 
     private static void clearTransientState() {
-        ElementDamageDisplay.clear();
         ResonanceHandler.clear();
         ResonanceAccumulator.clear();
         WeaponStageTracker.clear();
