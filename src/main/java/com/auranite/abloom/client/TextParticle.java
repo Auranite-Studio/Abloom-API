@@ -44,8 +44,8 @@ public class TextParticle extends Particle {
 
    public TextParticle(ClientLevel world, Vec3 pos, Vec3 velocity) {
       super(world, pos.x, pos.y, pos.z, velocity.x, velocity.y, velocity.z);
-      this.friction = 0.94F;
-      this.gravity = 0.185F;
+      this.friction = 0.99F;
+      this.gravity = 0.75F;
       this.lifetime = 32;
       this.rCol = 1.0F;
       this.gCol = 1.0F;

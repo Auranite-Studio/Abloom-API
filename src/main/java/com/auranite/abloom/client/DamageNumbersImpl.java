@@ -52,17 +52,17 @@ public class DamageNumbersImpl implements DamageNumbersHandler {
    private static TextParticle createDamageParticle(ClientLevel world, Entity entity, Camera camera) {
       RandomSource random = world.random;
       Vec3 sideways = new Vec3(camera.getLeftVector());
-      double sideOffset = (random.nextDouble() - 0.5) * 0.4;
-      double sideSpeed = (0.025 + random.nextDouble() * 0.03) * (random.nextBoolean() ? 1.0 : -1.0);
-      double upwardSpeed = 0.09 + random.nextDouble() * 0.04;
+      double sideOffset = (random.nextDouble() - 0.5) * 0.6;
+      double sideSpeed = (0.06 + random.nextDouble() * 0.08) * (random.nextBoolean() ? 1.0 : -1.0);
+      double upwardSpeed = 0.3 + random.nextDouble() * 0.1;
 
       Vec3 position = entity.position()
-              .add(0.0, entity.getBbHeight() + 0.15 + random.nextDouble() * 0.1, 0.0)
+              .add(0.0, entity.getBbHeight() + 0.25 + random.nextDouble() * 0.2, 0.0)
               .add(sideways.scale(sideOffset));
-      Vec3 velocity = entity.getDeltaMovement().multiply(0.1, 0.0, 0.1)
+      Vec3 velocity = entity.getDeltaMovement().multiply(0.25, 0.0, 0.25)
               .add(sideways.scale(sideSpeed))
               .add(0.0, upwardSpeed, 0.0)
-              .scale(1.10);
+              .scale(0.85);
 
       TextParticle particle = new TextParticle(world, position, Vec3.ZERO);
       // Apply the chosen velocity after Particle's constructor randomizes and normalizes it.
