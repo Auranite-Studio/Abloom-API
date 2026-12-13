@@ -42,6 +42,14 @@ import java.util.Map;
  */
 @EventBusSubscriber(modid = AbloomMod.MODID)
 public class ElementDamageHandler {
+    static final java.util.concurrent.CopyOnWriteArrayList<ElementalCombatListener> LISTENERS =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** Register once during mod initialization. Listeners run in registration order. */
+    public static void registerCombatListener(ElementalCombatListener listener) {
+        LISTENERS.addIfAbsent(java.util.Objects.requireNonNull(listener));
+    }
+
     private static final int CLEANUP_INTERVAL = 20;
     private static MinecraftServer currentServer;
     private static int cleanupTickCounter;

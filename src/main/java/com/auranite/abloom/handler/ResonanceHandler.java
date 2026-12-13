@@ -107,23 +107,39 @@ final class ResonanceHandler {
     }
 
     static void applyEffect(LivingEntity target, IElementalType type, LivingEntity attacker, boolean shattered) {
+        boolean applied = applyResonance(target, type, attacker, shattered);
+        for (var listener : ElementDamageHandler.LISTENERS) {
+            listener.onResonance(target, attacker, type, shattered, applied);
+        }
+    }
+
+    private static boolean addEffect(LivingEntity target, LivingEntity attacker, IElementalType type,
+            MobEffectInstance effect) {
+        for (var listener : ElementDamageHandler.LISTENERS) {
+            effect = listener.modifyEffect(target, attacker, type, effect);
+        }
+        return target.addEffect(effect);
+    }
+
+    private static boolean applyResonance(LivingEntity target, IElementalType type, LivingEntity attacker, boolean shattered) {
         if (type.isCustom()) {
             var data = CustomElementRegistry.getData(type).orElseThrow();
-            applyCustomEffect(target, type, data.resonanceEffect(), shattered);
+            boolean applied = applyCustomEffect(target, attacker, type, data.resonanceEffect(), shattered);
             ElementDamageDisplay.spawnStatusText(
                     target, getCustomStatusText(type), CustomElementRegistry.getColor(type));
-            return;
+            return applied;
         }
 
         ElementType builtin = (ElementType) type;
         ResonanceDefinition definition = DEFINITIONS.get(builtin);
         // PRISMATIC has conversion, but no threshold effect to apply.
-        if (definition == null) return;
+        if (definition == null) return false;
         int duration = shattered ? definition.duration() / 2 : definition.duration();
+        boolean applied;
         if (builtin == ElementType.LIGHT && !shattered) {
-            applyDispersion(target, attacker, duration);
+            applied = applyDispersion(target, attacker, duration);
         } else {
-            target.addEffect(new MobEffectInstance(definition.effect(), duration, 0, false, true));
+            applied = addEffect(target, attacker, type, new MobEffectInstance(definition.effect(), duration, 0, false, true));
         }
         int color = ElementDamageDisplay.getDamageColor(type);
         // Normal LIGHT/QUANTUM resonance text historically uses its own color.
@@ -133,9 +149,10 @@ final class ResonanceHandler {
                 target,
                 Component.translatable("elemental.tooltip." + definition.statusKey()),
                 color);
+        return applied;
     }
 
-    private static void applyDispersion(LivingEntity target, LivingEntity attacker, int duration) {
+    private static boolean applyDispersion(LivingEntity target, LivingEntity attacker, int duration) {
         int amplifier = 0;
         var dispersion = target.getEffect(AbloomModEffects.DISPERSION);
         if (dispersion != null) {
@@ -143,7 +160,7 @@ final class ResonanceHandler {
             if (amplifier < 2) amplifier++;
             target.removeEffect(AbloomModEffects.DISPERSION);
         }
-        target.addEffect(
+        boolean applied = addEffect(target, attacker, ElementType.LIGHT,
                 new MobEffectInstance(
                         AbloomModEffects.DISPERSION, duration, amplifier, false, true));
         if (attacker != null) {
@@ -152,14 +169,16 @@ final class ResonanceHandler {
                     new MobEffectInstance(
                             AbloomModEffects.REFLECTION_BUFF, 45 * 20, amplifier, false, true));
         }
+        return applied;
     }
 
-    private static void applyCustomEffect(
+    private static boolean applyCustomEffect(
             LivingEntity target,
+            LivingEntity attacker,
             IElementalType type,
             CustomElementData.ResonanceEffectConfig config,
             boolean shattered) {
-        if (config == null) return;
+        if (config == null) return false;
         try {
             var effect = BuiltInRegistries.MOB_EFFECT.getHolder(config.effect());
             if (effect.isEmpty()) {
@@ -167,14 +186,15 @@ final class ResonanceHandler {
                         "Resonance effect {} not found for custom element {}",
                         config.effect(),
                         type.name());
-                return;
+                return false;
             }
             int duration = shattered ? config.duration() / 2 : config.duration();
-            target.addEffect(
+            return addEffect(target, attacker, type,
                     new MobEffectInstance(effect.get(), duration, config.amplifier(), false, true));
         } catch (Exception e) {
             AbloomMod.LOGGER.error(
                     "Failed to apply resonance effect for custom element {}", type.name(), e);
+            return false;
         }
     }
 

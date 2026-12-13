@@ -61,27 +61,49 @@ final class ElementDamageProcessor {
         type = PrismConversionHandler.convert(target, attacker, type);
         float amount = currentDamage * (stage == null ? 1 : stage.damageMultiplier());
         float accumulation = ElementTypeResolver.getAccumulation(source, stage, weapon);
-        Hit hit = new Hit(target, attacker, type, weapon, false, prismatic);
-        Result result = hit.calculate(amount, accumulation);
-        hit.commit(result);
-        return result.crit().damage();
+        var context = new ElementalCombatListener.Hit(target, attacker, source, type, stage, false);
+        return new Hit(context, weapon, prismatic).process(amount, accumulation, 0);
     }
 
-    private enum Resonance { NONE, THRESHOLD, SHATTERED }
+    private enum Resonance { NONE, THRESHOLD, SHATTERED, FORCED }
 
     private record Result(CritResult crit, float resistance, int points, Resonance resonance) {}
 
     /** Direct hits use supplied points and skip the attack-only stage and conversion rules. */
-    private record Hit(LivingEntity target, LivingEntity attacker, IElementalType type,
-            WeaponData weapon, boolean direct, boolean prismatic) {
+    private record Hit(ElementalCombatListener.Hit context, WeaponData weapon, boolean prismatic) {
+        float process(float amount, float accumulation, int index) {
+            var listeners = ElementDamageHandler.LISTENERS;
+            if (index < listeners.size()) {
+                return listeners.get(index).aroundHit(context, amount,
+                        () -> process(amount, accumulation, index + 1));
+            }
+            float modified = amount;
+            for (var listener : listeners) modified = listener.modifyAmount(context, modified);
+            Result result = calculate(modified, accumulation);
+            float damage = result.crit().damage();
+            if (!context.direct() || (damage > 0 && withProcessingDamage(
+                    () -> context.target().hurt(context.source(), damage)))) {
+                commit(result);
+            }
+            return damage;
+        }
+
         Result calculate(float amount, float accumulation) {
+            var target = context.target();
+            var attacker = context.attacker();
+            var type = context.type();
+            boolean direct = context.direct();
             float resistance = ElementDamageAttributes.getResistance(target, attacker, type, type.isPrismatic());
             float damage = ElementDamageAttributes.applyDamageModifiers(target, attacker, type, amount, resistance);
             if (damage <= 0) return new Result(new CritResult(0, false, false), resistance, 0, Resonance.NONE);
             int points = 0;
             Resonance resonance = Resonance.NONE;
             if (ResonanceHandler.canResonate(type)) {
-                if (!direct && ResonanceHandler.canTriggerWindswept(target, type)) {
+                boolean forced = false;
+                for (var listener : ElementDamageHandler.LISTENERS) forced |= listener.forceShattered(context);
+                if (forced) {
+                    resonance = Resonance.FORCED;
+                } else if (!direct && ResonanceHandler.canTriggerWindswept(target, type)) {
                     resonance = Resonance.SHATTERED;
                 } else if (!prismatic) {
                     points = direct ? ResonanceAccumulator.getDirectPoints(target, accumulation, resistance)
@@ -98,10 +120,14 @@ final class ElementDamageProcessor {
             }
             CritResult crit = CriticalHitCalculator.apply(attacker, Math.max(0, damage),
                     resonance != Resonance.NONE, weapon);
+            for (var listener : ElementDamageHandler.LISTENERS) listener.onCriticalRoll(context, crit.isCrit());
             return new Result(crit, resistance, points, resonance);
         }
 
         void commit(Result result) {
+            var target = context.target();
+            var attacker = context.attacker();
+            var type = context.type();
             if (result.crit().damage() <= 0) return;
             if (target.isAlive()) {
                 if (result.resonance() == Resonance.THRESHOLD) {
@@ -111,7 +137,7 @@ final class ElementDamageProcessor {
                 }
                 if (result.resonance() == Resonance.SHATTERED) ResonanceHandler.consumeWindswept(target);
                 if (result.resonance() != Resonance.NONE) {
-                    ResonanceHandler.applyEffect(target, type, attacker, result.resonance() == Resonance.SHATTERED);
+                    ResonanceHandler.applyEffect(target, type, attacker, result.resonance() != Resonance.THRESHOLD);
                 }
             }
             ElementDamageDisplay.showDamage(target, result.crit(), type, result.resistance());
@@ -138,12 +164,8 @@ final class ElementDamageProcessor {
             }
         };
         LivingEntity livingAttacker = attacker instanceof LivingEntity living ? living : null;
-        Hit hit = new Hit(livingTarget, livingAttacker, type, ElementTypeResolver.weaponStats(livingAttacker),
-                true, type.isPrismatic());
-        Result result = hit.calculate(amount, accumulation);
-        float damage = result.crit().damage();
-        if (damage > 0 && withProcessingDamage(() -> livingTarget.hurt(source, damage))) {
-            hit.commit(result);
-        }
+        var context = new ElementalCombatListener.Hit(livingTarget, livingAttacker, source, type, null, true);
+        new Hit(context, ElementTypeResolver.weaponStats(livingAttacker), type.isPrismatic())
+                .process(amount, accumulation, 0);
     }
 }

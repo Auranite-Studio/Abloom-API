@@ -1,0 +1,35 @@
+package com.auranite.abloom.handler;
+
+import com.auranite.abloom.registries.ElementalWeaponRegistry.StageData;
+import com.auranite.abloom.util.IElementalType;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.LivingEntity;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Supplier;
+
+/** Server-side extensions for resolved hits and both kinds of resonance. */
+public interface ElementalCombatListener {
+    record Hit(LivingEntity target, @Nullable LivingEntity attacker, DamageSource source,
+               IElementalType type, @Nullable StageData stage, boolean direct) {}
+
+    /** Call next exactly once, synchronously. Direct hits include hurt and its Post event. */
+    default float aroundHit(Hit hit, float amount, Supplier<Float> next) {
+        return next.get();
+    }
+
+    default float modifyAmount(Hit hit, float amount) { return amount; }
+
+    /** Force a shattered hit without consuming points or the Windswept cooldown. */
+    default boolean forceShattered(Hit hit) { return false; }
+
+    default void onCriticalRoll(Hit hit, boolean critical) {}
+
+    default MobEffectInstance modifyEffect(LivingEntity target, @Nullable LivingEntity attacker,
+            IElementalType type, MobEffectInstance effect) { return effect; }
+
+    /** Also called when a previous, stronger effect prevented an update. */
+    default void onResonance(LivingEntity target, @Nullable LivingEntity attacker,
+            IElementalType type, boolean shattered, boolean effectApplied) {}
+}

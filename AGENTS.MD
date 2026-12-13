@@ -7,7 +7,7 @@
 - Abloom API — библиотечный мод с элементальным уроном, накоплением резонанса, эффектами, оружием с несколькими стадиями атаки, сопротивлениями и API интеграции.
 - Minecraft **1.21.1**, NeoForge **21.1.215**, Java toolchain **21**, Gradle Wrapper **8.10**, плагин `net.neoforged.moddev` **2.0.107**. Используйте API `net.neoforged.*`; Forge-примеры из HTML требуют адаптации.
 - Mod ID: `abloom`; основной пакет: `com.auranite.abloom`; точка входа: `AbloomMod` с `@Mod("abloom")`.
-- Текущая версия: `1.0.0-beta.41+1.21.1-neoforge`; она указана отдельно в `build.gradle` и `src/main/resources/META-INF/neoforge.mods.toml`. При изменении версии обновляйте оба места.
+- Версия `1.0.0-beta.42+1.21.1-neoforge` указана отдельно в `build.gradle` и `src/main/resources/META-INF/neoforge.mods.toml`. При изменении версии обновляйте оба места.
 - Лицензия: GPLv3. Мод рассчитан на клиент и сервер.
 - Исходники компилируются в UTF-8. В Java встречаются английские и русские комментарии, отступы различаются между файлами; сохраняйте стиль изменяемого участка.
 
@@ -34,6 +34,7 @@
 | `network/` | `CustomPacketPayload`, кодеки, синхронизация данных/эффектов/накопления и клиентские хранилища |
 | `client/`, `util/EffectRenderUtil.java` | Частицы чисел урона, тексты, иконки эффектов и проценты накопления над существами |
 | `handler/ElementalTooltipHandler.java` | Подсказки оружия, стадий, критов, частоты и сопротивлений брони |
+| `handler/ElementalCombatListener.java` | Публичные обработчики попаданий и резонансов. |
 | `mixins/PlayerMixin.java` | Отключение ванильного критического удара по `fallDistance` в `Player.attack` |
 
 Ресурсы находятся в `src/main/resources/`: `data/abloom/` содержит определения урона, оружия, брони и тегов, `assets/abloom/` — модели, текстуры эффектов и переводы `en_us.json`/`ru_ru.json`. Четырнадцать предметов `abloom:<element>_stick` зарегистрированы как обычные `Item`; их боевые свойства задаются JSON.
