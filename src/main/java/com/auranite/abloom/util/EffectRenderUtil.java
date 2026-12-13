@@ -280,7 +280,7 @@ public class EffectRenderUtil {
                                 new RenderStateShard.TextureStateShard(
                                         sprite.atlasLocation(), false, false))
                         .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
-                        .setOutputState(RenderStateShard.ITEM_ENTITY_TARGET)
+                        .setOutputState(RenderStateShard.MAIN_TARGET)
                         .setLightmapState(RenderStateShard.LIGHTMAP)
                         .setOverlayState(RenderStateShard.OVERLAY)
                         .setWriteMaskState(RenderStateShard.COLOR_DEPTH_WRITE)

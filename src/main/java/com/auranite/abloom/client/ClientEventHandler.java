@@ -4,6 +4,7 @@ import com.auranite.abloom.config.AbloomConfig;
 import com.auranite.abloom.network.ClientEntityEffectsStorage;
 import com.auranite.abloom.network.ClientResonanceAccumulationStorage;
 import com.auranite.abloom.util.EffectRenderUtil;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
@@ -20,16 +21,11 @@ public class ClientEventHandler {
 
     @SubscribeEvent
     public void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() == Stage.AFTER_LEVEL) {
-            TextParticle.renderVisible(
-                    event.getCamera(),
-                    event.getPartialTick().getGameTimeDeltaPartialTick(false),
-                    event.getModelViewMatrix());
-            return;
-        }
-        if (event.getStage() != Stage.AFTER_ENTITIES) return;
+        if (event.getStage() != Stage.AFTER_LEVEL) return;
 
-        var poseStack = event.getPoseStack();
+        // The level renderer has already popped the camera transform at AFTER_LEVEL.
+        var poseStack = new PoseStack();
+        poseStack.mulPose(event.getModelViewMatrix());
         var mc = Minecraft.getInstance();
         var buffers = mc.renderBuffers().bufferSource();
         var camera = event.getCamera();
@@ -133,5 +129,7 @@ public class ClientEventHandler {
                 }
             }
         }
+        buffers.endLastBatch();
+        TextParticle.renderVisible(camera, partialTick, event.getModelViewMatrix());
     }
 }
