@@ -20,6 +20,13 @@ public class ClientEventHandler {
 
     @SubscribeEvent
     public void onRenderLevel(RenderLevelStageEvent event) {
+        if (event.getStage() == Stage.AFTER_LEVEL) {
+            TextParticle.renderVisible(
+                    event.getCamera(),
+                    event.getPartialTick().getGameTimeDeltaPartialTick(false),
+                    event.getModelViewMatrix());
+            return;
+        }
         if (event.getStage() != Stage.AFTER_ENTITIES) return;
 
         var poseStack = event.getPoseStack();

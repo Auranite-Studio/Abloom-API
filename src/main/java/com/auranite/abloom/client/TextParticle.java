@@ -20,9 +20,13 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4f;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
 
 public class TextParticle extends Particle {
+    private static final List<TextParticle> VISIBLE_TEXT = new ArrayList<>();
+
     // Keep normal depth testing while preventing overlapping text from occluding other text.
     private static final Function<RenderType, RenderType> TEXT_RENDER_TYPES =
             Util.memoize(
@@ -94,13 +98,28 @@ public class TextParticle extends Particle {
         this.ticksAlive++;
     }
 
+    @Override
     public void render(VertexConsumer vertexConsumer, Camera camera, float tickDelta) {
+        // Let the particle engine handle culling, but draw after clouds and transparency resolve.
+        VISIBLE_TEXT.add(this);
+    }
+
+    static void renderVisible(Camera camera, float tickDelta, Matrix4f modelView) {
+        try {
+            for (TextParticle particle : VISIBLE_TEXT) {
+                particle.drawText(camera, tickDelta, modelView);
+            }
+        } finally {
+            VISIBLE_TEXT.clear();
+        }
+    }
+
+    private void drawText(Camera camera, float tickDelta, Matrix4f modelView) {
         Vec3 cameraPos = camera.getPosition();
         float particleX = (float) (this.xo + (this.x - this.xo) * (double) tickDelta - cameraPos.x);
         float particleY = (float) (this.yo + (this.y - this.yo) * (double) tickDelta - cameraPos.y);
         float particleZ = (float) (this.zo + (this.z - this.zo) * (double) tickDelta - cameraPos.z);
-        Matrix4f matrix = new Matrix4f();
-        matrix = matrix.translation(particleX, particleY, particleZ);
+        Matrix4f matrix = new Matrix4f(modelView).translate(particleX, particleY, particleZ);
         matrix = matrix.rotate(camera.rotation());
         matrix = matrix.rotate((float) Math.PI, 0.0F, 1.0F, 0.0F);
         matrix = matrix.scale(-0.025F, -0.025F, -0.025F);
