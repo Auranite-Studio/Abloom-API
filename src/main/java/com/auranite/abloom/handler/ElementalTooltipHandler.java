@@ -2,7 +2,6 @@ package com.auranite.abloom.handler;
 
 import com.auranite.abloom.AbloomMod;
 import com.auranite.abloom.component.ElementalResistanceComponent;
-import com.auranite.abloom.component.ElementalWeaponComponent;
 import com.auranite.abloom.init.AbloomModAttributes;
 import com.auranite.abloom.registries.ElementalWeaponRegistry;
 import com.auranite.abloom.util.ElementalWeaponUtils;
@@ -109,6 +108,8 @@ public class ElementalTooltipHandler {
     }
 
     private static void handleWeaponTooltip(ItemStack stack, ItemTooltipEvent event) {
+        if (!ElementalWeaponUtils.isElemental(stack)) return;
+
         ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
 
         // Show attack stages count if weapon has stages
@@ -140,10 +141,7 @@ public class ElementalTooltipHandler {
         float weaponCritDamage = ElementalWeaponUtils.getCritDamage(stack);
         float resonanceFrequency = ElementalWeaponUtils.getResonanceFrequency(stack);
 
-        boolean configuredElement =
-                ElementalWeaponComponent.hasElement(stack)
-                        || ElementalWeaponRegistry.hasWeaponData(stack);
-        if (type != null && configuredElement) {
+        if (type != null) {
             MutableComponent elementText = getElementText(type);
             event.getToolTip().add(1, elementText);
         }
