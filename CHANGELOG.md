@@ -1,3 +1,9 @@
+**1.0 BETA 42**
+
+* Added `ElementalCombatListener` so other mods can adjust hit damage and resonance effects, force shattered resonance, and react to critical rolls and resonance triggers.
+* Fixed distant clouds obscuring damage numbers and floating status text.
+* Fixed player attributes adding critical hit and resonance stats to ordinary item tooltips.
+
 **1.0 BETA 41**
 
 * Slowed down damage numbers and smoothed out their movement and fade. Overlapping numbers are now easier to read.
