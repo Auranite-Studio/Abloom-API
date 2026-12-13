@@ -1,13 +1,13 @@
 package com.auranite.abloom.util;
 
+import com.auranite.abloom.AbloomMod;
+
+import net.minecraft.resources.ResourceLocation;
+
 import java.util.Arrays;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-
-import com.auranite.abloom.AbloomMod;
-import net.minecraft.resources.ResourceLocation;
 
 public enum ElementType implements IElementalType {
     FIRE("fire_dmg"),
@@ -57,17 +57,23 @@ public enum ElementType implements IElementalType {
     // ==================== Custom Element Type Support ====================
 
     /**
-     * Immutable record representing a custom element type loaded from a datapack.
-     * Custom types are not enum constants and cannot participate in switch statements,
-     * but they can be referenced by name or damage type ID throughout the system.
+     * Immutable record representing a custom element type loaded from a datapack. Custom types are
+     * not enum constants and cannot participate in switch statements, but they can be referenced by
+     * name or damage type ID throughout the system.
      */
-    public record CustomElementType(String name, String damageTypeId, String displayName,
+    public record CustomElementType(
+            String name,
+            String damageTypeId,
+            String displayName,
             @org.jetbrains.annotations.Nullable String rawElementTranslationKey,
             @org.jetbrains.annotations.Nullable String rawResonanceTranslationKey,
-            @org.jetbrains.annotations.Nullable String baseElement) implements IElementalType {
+            @org.jetbrains.annotations.Nullable String baseElement)
+            implements IElementalType {
         public CustomElementType {
-            if (name == null || name.isEmpty()) throw new IllegalArgumentException("Name must not be null or empty");
-            if (damageTypeId == null || damageTypeId.isEmpty()) throw new IllegalArgumentException("Damage type ID must not be null or empty");
+            if (name == null || name.isEmpty())
+                throw new IllegalArgumentException("Name must not be null or empty");
+            if (damageTypeId == null || damageTypeId.isEmpty())
+                throw new IllegalArgumentException("Damage type ID must not be null or empty");
         }
 
         @Override
@@ -80,9 +86,7 @@ public enum ElementType implements IElementalType {
             return true;
         }
 
-        /**
-         * Returns the raw element translation key for use with Component.translatable().
-         */
+        /** Returns the raw element translation key for use with Component.translatable(). */
         @org.jetbrains.annotations.Nullable
         public String getRawElementTranslationKey() {
             return rawElementTranslationKey;
@@ -103,9 +107,7 @@ public enum ElementType implements IElementalType {
             return name.hashCode();
         }
 
-        /**
-         * Returns the raw resonance translation key for use with Component.translatable().
-         */
+        /** Returns the raw resonance translation key for use with Component.translatable(). */
         @org.jetbrains.annotations.Nullable
         public String getRawResonanceTranslationKey() {
             return rawResonanceTranslationKey;
@@ -113,15 +115,22 @@ public enum ElementType implements IElementalType {
     }
 
     /** Thread-safe registry mapping element type name -> custom type. */
-    private static final ConcurrentHashMap<String, CustomElementType> CUSTOM_TYPES_BY_NAME = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, CustomElementType> CUSTOM_TYPES_BY_NAME =
+            new ConcurrentHashMap<>();
+
     /** Thread-safe registry mapping damage type ID -> custom type. */
-    private static final ConcurrentHashMap<String, CustomElementType> CUSTOM_TYPES_BY_DAMAGE_ID = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, CustomElementType> CUSTOM_TYPES_BY_DAMAGE_ID =
+            new ConcurrentHashMap<>();
+
     private static final Set<String> DATAPACK_CUSTOM_TYPE_NAMES = ConcurrentHashMap.newKeySet();
 
     /** Builds an injective enum-style key from a namespaced custom element ID. */
     public static String customTypeKey(ResourceLocation id) {
         if (id == null) throw new IllegalArgumentException("Custom element ID must not be null");
-        return "CUSTOM__" + encodeCustomNamePart(id.getNamespace()) + "__" + encodeCustomNamePart(id.getPath());
+        return "CUSTOM__"
+                + encodeCustomNamePart(id.getNamespace())
+                + "__"
+                + encodeCustomNamePart(id.getPath());
     }
 
     private static String encodeCustomNamePart(String value) {
@@ -140,19 +149,28 @@ public enum ElementType implements IElementalType {
 
     /**
      * Registers a custom element type that can be referenced by name or damage type ID.
-     * <p>
-     * This method is thread-safe and idempotent — calling it twice with the same name
-     * or damage type ID is a no-op (returns false on duplicate).
      *
-     * @param name           the enum-style name (e.g. "PLASMA", "VOID_TEAR"); must be uppercase alphanumeric with underscores
-     * @param damageTypeId   the damage type ID used in datapack JSON (e.g. "plasma_dmg")
-     * @param displayName    human-readable display name (e.g. "Plasma"); if null or empty, falls back to name
-     * @param rawElementTranslationKey  the raw translation key for the element (e.g. "element.yourmod.custom")
-     * @param rawResonanceTranslationKey  the raw translation key for resonance text (e.g. "resonance.yourmod.custom")
-     * @return true if the type was newly registered, false if a type with this name or damage type ID already exists
-     * @throws IllegalArgumentException if name or damageTypeId is null, empty, or contains invalid characters
+     * <p>This method is thread-safe and idempotent — calling it twice with the same name or damage
+     * type ID is a no-op (returns false on duplicate).
+     *
+     * @param name the enum-style name (e.g. "PLASMA", "VOID_TEAR"); must be uppercase alphanumeric
+     *     with underscores
+     * @param damageTypeId the damage type ID used in datapack JSON (e.g. "plasma_dmg")
+     * @param displayName human-readable display name (e.g. "Plasma"); if null or empty, falls back
+     *     to name
+     * @param rawElementTranslationKey the raw translation key for the element (e.g.
+     *     "element.yourmod.custom")
+     * @param rawResonanceTranslationKey the raw translation key for resonance text (e.g.
+     *     "resonance.yourmod.custom")
+     * @return true if the type was newly registered, false if a type with this name or damage type
+     *     ID already exists
+     * @throws IllegalArgumentException if name or damageTypeId is null, empty, or contains invalid
+     *     characters
      */
-    public static boolean registerCustomElementType(String name, String damageTypeId, String displayName,
+    public static boolean registerCustomElementType(
+            String name,
+            String damageTypeId,
+            String displayName,
             @org.jetbrains.annotations.Nullable String rawElementTranslationKey,
             @org.jetbrains.annotations.Nullable String rawResonanceTranslationKey,
             @org.jetbrains.annotations.Nullable String baseElement) {
@@ -166,46 +184,74 @@ public enum ElementType implements IElementalType {
         // Enforce uppercase enum-style name
         String normalizedName = name.toUpperCase(java.util.Locale.ROOT);
         if (!normalizedName.equals(name)) {
-            throw new IllegalArgumentException("Element type name must be uppercase (use underscores for spaces): " + name);
+            throw new IllegalArgumentException(
+                    "Element type name must be uppercase (use underscores for spaces): " + name);
         }
         if (!normalizedName.matches("[A-Z][A-Z0-9_]*")) {
-            throw new IllegalArgumentException("Invalid element type name (must start with letter, contain only A-Z, 0-9, _): " + normalizedName);
+            throw new IllegalArgumentException(
+                    "Invalid element type name (must start with letter, contain only A-Z, 0-9, _): "
+                            + normalizedName);
         }
         String normalizedDamageTypeId = damageTypeId;
         if (damageTypeId.contains(":")) {
             ResourceLocation parsedDamageTypeId = ResourceLocation.tryParse(damageTypeId);
             if (parsedDamageTypeId == null || !parsedDamageTypeId.toString().equals(damageTypeId)) {
-                throw new IllegalArgumentException("Invalid namespaced damage type ID: " + damageTypeId);
+                throw new IllegalArgumentException(
+                        "Invalid namespaced damage type ID: " + damageTypeId);
             }
         } else if (!damageTypeId.matches("[a-z0-9/._-]+")) {
-            throw new IllegalArgumentException("Invalid damage type ID (must contain only lowercase letters, numbers, /, ., _, -): " + damageTypeId);
+            throw new IllegalArgumentException(
+                    "Invalid damage type ID (must contain only lowercase letters, numbers, /, ., _,"
+                            + " -): "
+                            + damageTypeId);
         }
 
         if (CUSTOM_TYPES_BY_NAME.containsKey(normalizedName)) {
-            AbloomMod.LOGGER.warn("Custom element type '{}' already registered, skipping", normalizedName);
+            AbloomMod.LOGGER.warn(
+                    "Custom element type '{}' already registered, skipping", normalizedName);
             return false;
         }
         if (CUSTOM_TYPES_BY_DAMAGE_ID.containsKey(normalizedDamageTypeId)) {
-            AbloomMod.LOGGER.warn("Custom element type with damage ID '{}' already registered, skipping", normalizedDamageTypeId);
+            AbloomMod.LOGGER.warn(
+                    "Custom element type with damage ID '{}' already registered, skipping",
+                    normalizedDamageTypeId);
             return false;
         }
 
-        CustomElementType customType = new CustomElementType(normalizedName, normalizedDamageTypeId, displayName,
-                rawElementTranslationKey, rawResonanceTranslationKey, baseElement);
+        CustomElementType customType =
+                new CustomElementType(
+                        normalizedName,
+                        normalizedDamageTypeId,
+                        displayName,
+                        rawElementTranslationKey,
+                        rawResonanceTranslationKey,
+                        baseElement);
         CUSTOM_TYPES_BY_NAME.put(normalizedName, customType);
         CUSTOM_TYPES_BY_DAMAGE_ID.put(normalizedDamageTypeId, customType);
 
-        AbloomMod.LOGGER.info("Registered custom element type '{}' (damage ID: '{}')", normalizedName, normalizedDamageTypeId);
+        AbloomMod.LOGGER.info(
+                "Registered custom element type '{}' (damage ID: '{}')",
+                normalizedName,
+                normalizedDamageTypeId);
         return true;
     }
 
     /** Registers a custom element loaded from the active datapack set. */
-    public static boolean registerDatapackCustomElementType(String name, String damageTypeId, String displayName,
+    public static boolean registerDatapackCustomElementType(
+            String name,
+            String damageTypeId,
+            String displayName,
             @org.jetbrains.annotations.Nullable String rawElementTranslationKey,
             @org.jetbrains.annotations.Nullable String rawResonanceTranslationKey,
             @org.jetbrains.annotations.Nullable String baseElement) {
-        boolean registered = registerCustomElementType(name, damageTypeId, displayName,
-                rawElementTranslationKey, rawResonanceTranslationKey, baseElement);
+        boolean registered =
+                registerCustomElementType(
+                        name,
+                        damageTypeId,
+                        displayName,
+                        rawElementTranslationKey,
+                        rawResonanceTranslationKey,
+                        baseElement);
         if (registered) {
             DATAPACK_CUSTOM_TYPE_NAMES.add(name);
         }
@@ -223,17 +269,14 @@ public enum ElementType implements IElementalType {
         DATAPACK_CUSTOM_TYPE_NAMES.clear();
     }
 
-    /**
-     * Convenience variant that uses the name as display name.
-     */
+    /** Convenience variant that uses the name as display name. */
     public static boolean registerCustomElementType(String name, String damageTypeId) {
         return registerCustomElementType(name, damageTypeId, null, null, null, null);
     }
 
-    /**
-     * Convenience variant that uses the name as display name with a base element.
-     */
-    public static boolean registerCustomElementType(String name, String damageTypeId, String baseElement) {
+    /** Convenience variant that uses the name as display name with a base element. */
+    public static boolean registerCustomElementType(
+            String name, String damageTypeId, String baseElement) {
         return registerCustomElementType(name, damageTypeId, null, null, null, baseElement);
     }
 
@@ -242,8 +285,11 @@ public enum ElementType implements IElementalType {
         if (name == null || name.isEmpty()) return Optional.empty();
         String normalized = name.toUpperCase(java.util.Locale.ROOT);
         if (name.contains(":")) {
-            ResourceLocation id = ResourceLocation.tryParse(name.toLowerCase(java.util.Locale.ROOT));
-            return id == null ? Optional.empty() : Optional.ofNullable(CUSTOM_TYPES_BY_NAME.get(customTypeKey(id)));
+            ResourceLocation id =
+                    ResourceLocation.tryParse(name.toLowerCase(java.util.Locale.ROOT));
+            return id == null
+                    ? Optional.empty()
+                    : Optional.ofNullable(CUSTOM_TYPES_BY_NAME.get(customTypeKey(id)));
         }
 
         CustomElementType exact = CUSTOM_TYPES_BY_NAME.get(normalized);
@@ -274,12 +320,18 @@ public enum ElementType implements IElementalType {
         CustomElementType exact = CUSTOM_TYPES_BY_DAMAGE_ID.get(normalized);
         if (exact != null) return Optional.of(exact);
 
-        String path = normalized.contains(":") ? normalized.substring(normalized.indexOf(':') + 1) : normalized;
+        String path =
+                normalized.contains(":")
+                        ? normalized.substring(normalized.indexOf(':') + 1)
+                        : normalized;
         CustomElementType match = null;
         for (CustomElementType candidate : CUSTOM_TYPES_BY_NAME.values()) {
-            String candidatePath = candidate.damageTypeId().contains(":")
-                    ? candidate.damageTypeId().substring(candidate.damageTypeId().indexOf(':') + 1)
-                    : candidate.damageTypeId();
+            String candidatePath =
+                    candidate.damageTypeId().contains(":")
+                            ? candidate
+                                    .damageTypeId()
+                                    .substring(candidate.damageTypeId().indexOf(':') + 1)
+                            : candidate.damageTypeId();
             if (candidatePath.equals(path)) {
                 if (match != null && !match.name().equals(candidate.name())) {
                     return Optional.empty();
@@ -326,8 +378,8 @@ public enum ElementType implements IElementalType {
     // ==================== End Custom Element Type Support ====================
 
     /**
-     * Safe lookup for built-in ElementType by name.
-     * Does NOT check custom types — use {@link IElementalType#byName(String)} for full lookup.
+     * Safe lookup for built-in ElementType by name. Does NOT check custom types — use {@link
+     * IElementalType#byName(String)} for full lookup.
      */
     public static ElementType safeValueOf(String name) {
         if (name == null || name.isEmpty()) return null;
@@ -339,8 +391,8 @@ public enum ElementType implements IElementalType {
     }
 
     /**
-     * Looks up a built-in ElementType by damage type ID.
-     * Does NOT check custom types — use {@link IElementalType#byDamageTypeId(String)} for full lookup.
+     * Looks up a built-in ElementType by damage type ID. Does NOT check custom types — use {@link
+     * IElementalType#byDamageTypeId(String)} for full lookup.
      */
     public static Optional<ElementType> fromDamageTypeId(String id) {
         if (id == null) return Optional.empty();
@@ -356,8 +408,8 @@ public enum ElementType implements IElementalType {
     }
 
     /**
-     * Gets the base threshold damage multiplier for a built-in element type.
-     * These are the base multipliers before resonance frequency is applied.
+     * Gets the base threshold damage multiplier for a built-in element type. These are the base
+     * multipliers before resonance frequency is applied.
      */
     public static float getBaseThresholdMultiplier(ElementType type) {
         return switch (type) {
@@ -379,71 +431,57 @@ public enum ElementType implements IElementalType {
         AbloomMod.LOGGER.debug("Mapped DamageType '{}' -> normalized '{}'", damageTypeId, id);
 
         return switch (id) {
-
             case "arrow",
-                 "player_attack",
-                 "entity_attack",
-                 "mob_attack",
-                 "mob_projectile",
-                 "fall",
-                 "anvil",
-                 "cactus",
-                 "sweet_berry_bush",
-                 "fly_into_wall",
-                 "dragon_breath",
-                 "wither_skull",
-                 "trident",
-                 "sweep_attack",
-                 "fireball",
-                 "thrown",
-                 "generic",
-                 "end_crystal" -> PHYSICAL;
+                    "player_attack",
+                    "entity_attack",
+                    "mob_attack",
+                    "mob_projectile",
+                    "fall",
+                    "anvil",
+                    "cactus",
+                    "sweet_berry_bush",
+                    "fly_into_wall",
+                    "dragon_breath",
+                    "wither_skull",
+                    "trident",
+                    "sweep_attack",
+                    "fireball",
+                    "thrown",
+                    "generic",
+                    "end_crystal" ->
+                    PHYSICAL;
 
             case "in_fire",
-                 "on_fire",
-                 "lava",
-                 "hot_floor",
-                 "campfire",
-                 "unattributed_fireball",
-                 "fireworks" -> FIRE;
+                    "on_fire",
+                    "lava",
+                    "hot_floor",
+                    "campfire",
+                    "unattributed_fireball",
+                    "fireworks" ->
+                    FIRE;
 
-            case "drown",
-                 "wet" -> WATER;
+            case "drown", "wet" -> WATER;
 
             case "explosion",
-                 "explosion_player",
-                 "wind_charge",
-                 "generic_knockback",
-                 "sonic_boom" -> WIND;
+                    "explosion_player",
+                    "wind_charge",
+                    "generic_knockback",
+                    "sonic_boom" ->
+                    WIND;
 
-            case "stalagmite",
-                 "falling_stalactite",
-                 "falling_anvil",
-                 "falling_block" -> EARTH;
+            case "stalagmite", "falling_stalactite", "falling_anvil", "falling_block" -> EARTH;
 
             case "lightning_bolt" -> ELECTRIC;
 
-            case "freeze",
-                 "frostbite" -> ICE;
+            case "freeze", "frostbite" -> ICE;
 
-            case "thorns",
-                 "guardian",
-                 "evocation_fangs",
-                 "wither_effect" -> ENERGY;
+            case "thorns", "guardian", "evocation_fangs", "wither_effect" -> ENERGY;
 
-            case "poison",
-                 "wither",
-                 "starve",
-                 "cramming",
-                 "dry_out" -> NATURAL;
+            case "poison", "wither", "starve", "cramming", "dry_out" -> NATURAL;
 
-            case "out_of_world",
-                 "generic_kill",
-                 "void",
-                 "outside_border" -> QUANTUM;
+            case "out_of_world", "generic_kill", "void", "outside_border" -> QUANTUM;
 
-            case "indirect_magic",
-                 "magic" -> ETHER;
+            case "indirect_magic", "magic" -> ETHER;
 
             default -> {
                 AbloomMod.LOGGER.debug("Unknown DamageType '{}', defaulting to PHYSICAL", id);

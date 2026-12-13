@@ -3,6 +3,7 @@ package com.auranite.abloom.datapack;
 import com.auranite.abloom.network.SyncAbloomDataMessage;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
+
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
@@ -20,19 +21,26 @@ public final class AbloomDataReloadListener extends SimpleJsonResourceReloadList
     }
 
     @Override
-    protected void apply(Map<ResourceLocation, JsonElement> customElements,
-            ResourceManager resourceManager, ProfilerFiller profiler) {
+    protected void apply(
+            Map<ResourceLocation, JsonElement> customElements,
+            ResourceManager resourceManager,
+            ProfilerFiller profiler) {
         // Resource reload listeners also run on the client. In an integrated server both sides
         // share these static registries, so a client reload must not clear server datapack data.
         // The server thread check also works during initial server startup, before the lifecycle
         // hook has published the current server instance.
         if (Thread.currentThread().getThreadGroup() != SidedThreadGroups.SERVER) return;
 
-        CustomElementProvider.loadFromJsonResources(customElements);
-        ElementalWeaponProvider.loadFromResourceManager(resourceManager);
-        ArmorResistanceProvider.loadFromResourceManager(resourceManager);
+        var weapons =
+                DatapackJsonResources.read(resourceManager, ElementalWeaponProvider.DATAPACK_PATH);
+        var armor =
+                DatapackJsonResources.read(resourceManager, ArmorResistanceProvider.DATAPACK_PATH);
+        SyncAbloomDataMessage syncMessage =
+                SyncAbloomDataMessage.fromJsonResources(customElements, weapons, armor);
 
-        SyncAbloomDataMessage syncMessage = SyncAbloomDataMessage.fromResourceManager(customElements, resourceManager);
+        CustomElementProvider.loadFromJsonResources(customElements);
+        ElementalWeaponProvider.loadFromJsonResources(weapons);
+        ArmorResistanceProvider.loadFromJsonResources(armor);
         SyncAbloomDataMessage.setActive(syncMessage);
 
         // During initial world startup, the server reload can finish before its lifecycle hook

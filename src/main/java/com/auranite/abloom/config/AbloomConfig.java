@@ -3,6 +3,7 @@ package com.auranite.abloom.config;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
+
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.HashSet;
@@ -36,20 +37,21 @@ public class AbloomConfig {
             SHOW_OTHER_POTION = builder.define("show_other_potion", true);
             BLINK_ON_LOW_DURATION = builder.define("blink_on_low_duration", true);
             MAX_DISTANCE = builder.defineInRange("max_distance", 64.0, 8.0, 128.0);
-            MAX_DISTANCE_WITHOUT_LINE_OF_SIGHT = builder.defineInRange("max_distance_without_line_of_sight", 0.0, 0.0, 64.0);
+            MAX_DISTANCE_WITHOUT_LINE_OF_SIGHT =
+                    builder.defineInRange("max_distance_without_line_of_sight", 0.0, 0.0, 64.0);
             builder.pop();
 
             // Damage Display Settings
             builder.push("Damage Display Settings");
-            this.enableDamageNumbers = builder
-                    .translation("abloom.config.enableDamageNumbers")
-                    .define("enableDamageNumbers", true);
-            this.enableStatusTexts = builder
-                    .translation("abloom.config.enableStatusTexts")
-                    .define("enableStatusTexts", true);
-            this.damageNumberSpawnRadius = builder
-                    .translation("abloom.config.damageNumberSpawnRadius")
-                    .defineInRange("damageNumberSpawnRadius", 48, 1, 128);
+            this.enableDamageNumbers =
+                    builder.translation("abloom.config.enableDamageNumbers")
+                            .define("enableDamageNumbers", true);
+            this.enableStatusTexts =
+                    builder.translation("abloom.config.enableStatusTexts")
+                            .define("enableStatusTexts", true);
+            this.damageNumberSpawnRadius =
+                    builder.translation("abloom.config.damageNumberSpawnRadius")
+                            .defineInRange("damageNumberSpawnRadius", 48, 1, 128);
             builder.pop();
         }
 
@@ -101,10 +103,12 @@ public class AbloomConfig {
     private static volatile int cachedDamageNumberSpawnRadius = 48;
 
     static {
-        final Pair<Client, ModConfigSpec> clientSpec = new ModConfigSpec.Builder().configure(Client::new);
+        final Pair<Client, ModConfigSpec> clientSpec =
+                new ModConfigSpec.Builder().configure(Client::new);
         CLIENT_SPEC = clientSpec.getRight();
         CLIENT_CONFIG = clientSpec.getLeft();
-        final Pair<Server, ModConfigSpec> serverSpec = new ModConfigSpec.Builder().configure(Server::new);
+        final Pair<Server, ModConfigSpec> serverSpec =
+                new ModConfigSpec.Builder().configure(Server::new);
         SERVER_SPEC = serverSpec.getRight();
         SERVER_CONFIG = serverSpec.getLeft();
     }

@@ -7,9 +7,11 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class ClientResonanceAccumulationStorage {
-    private static final Map<Integer, Map<IElementalType, Integer>> entityAccumulation = new HashMap<>();
+    private static final Map<Integer, Map<IElementalType, Integer>> entityAccumulation =
+            new HashMap<>();
 
-    public static void updateEntityAccumulation(int entityId, Map<IElementalType, Integer> newPoints) {
+    public static void updateEntityAccumulation(
+            int entityId, Map<IElementalType, Integer> newPoints) {
         AbloomMod.LOGGER.info("Client storing accumulation for entity {}: {}", entityId, newPoints);
         entityAccumulation.put(entityId, new HashMap<>(newPoints));
     }

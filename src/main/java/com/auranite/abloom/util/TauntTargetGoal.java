@@ -1,6 +1,7 @@
 package com.auranite.abloom.util;
 
 import com.auranite.abloom.init.AbloomModEffects;
+
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -55,10 +56,17 @@ public class TauntTargetGoal extends Goal {
 
     private LivingEntity findClosestTauntedEntity() {
         AABB searchBox = this.mob.getBoundingBox().inflate(16.0, 4.0, 16.0);
-        List<LivingEntity> candidates = this.mob.level().getEntitiesOfClass(
-                LivingEntity.class, searchBox,
-                e -> e.isAlive() && e != this.mob && e.hasEffect(AbloomModEffects.TAUNT) && !e.isSpectator()
-        );
+        List<LivingEntity> candidates =
+                this.mob
+                        .level()
+                        .getEntitiesOfClass(
+                                LivingEntity.class,
+                                searchBox,
+                                e ->
+                                        e.isAlive()
+                                                && e != this.mob
+                                                && e.hasEffect(AbloomModEffects.TAUNT)
+                                                && !e.isSpectator());
 
         return candidates.stream()
                 .min(Comparator.comparingDouble(e -> e.distanceToSqr(this.mob)))

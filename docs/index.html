@@ -155,7 +155,7 @@
         <a href="#commands">Useful commands</a>
         <p class="nav-label">Developers</p>
         <a href="#java-api">Java API</a>
-        <a href="#limitations">beta.40 notes</a>
+        <a href="#limitations">beta.41 notes</a>
         <a href="#troubleshooting">Troubleshooting</a>
       </nav>
       <div class="tools">
@@ -166,7 +166,7 @@
 
     <main id="main">
       <header class="hero" id="overview">
-        <div class="eyebrow">Documentation · beta.40</div>
+        <div class="eyebrow">Documentation · beta.41</div>
         <h1>Elemental Damage<span>&amp; Resonance</span></h1>
         <p class="lead">Abloom API adds elemental damage, resonance accumulation, effects, and entity resistances. It provides a foundation for combat-focused modpacks and other mods; weapon and armor data can be configured with datapacks, while integrations can use the Java API.</p>
         <div class="badges" aria-label="Compatibility">
@@ -180,7 +180,7 @@
           <a href="#datapacks">Configure a pack</a>
           <a href="#java-api">Use the API</a>
         </div>
-        <span class="version">This guide describes 1.0.0-beta.40+1.21.1-neoforge. Values refer to the bundled defaults; datapacks and integrations may change them.</span>
+        <span class="version">This guide describes 1.0.0-beta.41+1.21.1-neoforge. Values refer to the bundled defaults; datapacks and integrations may change them.</span>
       </header>
 
       <section id="installation" aria-labelledby="installation-title">
@@ -312,7 +312,7 @@ points = round(round((int) base accumulation + effective accumulation)
         <h3>Attack stages</h3>
         <p>A weapon can have up to <strong>six stages</strong>. Each has its own element, accumulation, and damage fraction. For example, <code>damage_multiplier: 0.2</code> means 20% of incoming weapon damage; <code>1.0</code> means 100%.</p>
         <ul>
-          <li>Progress is tracked separately for each <strong>attacker–target pair</strong>. Attacking a different target starts that target's own sequence.</li>
+          <li>Progress belongs to each <strong>attacker–target pair</strong>. Switching staged items preserves progress on the same target. Each target has its own sequence.</li>
           <li>Without a long pause, stages cycle: 1 → 2 → … → 1.</li>
           <li>Reset delay: <code>(1 / attack speed + 1.5) × 20</code> ticks. At 1.6 attack speed, this is about 42 ticks.</li>
           <li>After the delay, the current implementation uses stage one on the returning hit and on the following hit; the sequence then continues.</li>
@@ -512,7 +512,7 @@ D = current damage × stage damage multiplier × (1 - R)
           <tr><th scope="row"><code>color</code></th><td><code>"0xRRGGBB"</code> string or decimal integer. Defaults to white.</td></tr>
           <tr><th scope="row"><code>base_element</code></th><td>Directs attribute lookup to a base element. It does not copy that element's resonance effect.</td></tr>
           <tr><th scope="row"><code>resonance_dmg_multiplier</code></th><td>Explicit resonance explosion multiplier. Otherwise uses the built-in base element's multiplier, or 1.0.</td></tr>
-          <tr><th scope="row"><code>can_resonance_accumulation</code></th><td>Defaults to true. In beta.40, false blocks the custom resonance explosion effect and multiplier, but shared damage paths may still add points.</td></tr>
+          <tr><th scope="row"><code>can_resonance_accumulation</code></th><td>Defaults to true. Setting it to false disables point gain and both normal and shattered resonance for this element.</td></tr>
           <tr><th scope="row"><code>resonance_effect</code></th><td>Optional effect. If specified, its ID must exist; <code>config.duration &gt; 0</code> and <code>config.amplifier &gt;= 0</code> are required. Duration is in ticks; amplifier 0 is level I.</td></tr>
           <tr><th scope="row"><code>resonance_display_effect</code></th><td>ID of an already registered effect used for the icon. Fallbacks include <code>&lt;namespace&gt;:&lt;path&gt;_resonance</code>, the resonance effect, and a colored square.</td></tr>
           <tr><th scope="row"><code>override_damage_types</code></th><td>Optional array of existing damage type IDs to map to this element, e.g. <code>["minecraft:magic"]</code>.</td></tr>
@@ -566,12 +566,12 @@ D = current damage × stage damage multiplier × (1 - R)
         <h2 id="java-api-title">Java API essentials</h2>
         <p>Examples target <strong>NeoForge 1.21.1</strong> and Java 21. Add the Abloom API JAR as a development dependency and declare the dependency in your mod's <code>META-INF/neoforge.mods.toml</code>. Abloom API must also be present in the runtime instance.</p>
         <div class="code"><div class="code-head"><span>build.gradle · a local JAR in your mod's libs directory</span></div><pre><code>dependencies {
-    implementation files("libs/Abloom-API-1.0.0-beta.40+1.21.1-neoforge.jar")
+    implementation files("libs/Abloom-API-1.0.0-beta.41+1.21.1-neoforge.jar")
 }</code></pre></div>
         <div class="code"><div class="code-head"><span>META-INF/neoforge.mods.toml · replace yourmod with your mod ID</span></div><pre><code>[[dependencies.yourmod]]
 modId="abloom"
 type="required"
-versionRange="[1.0.0-beta.40+1.21.1-neoforge]"
+versionRange="[1.0.0-beta.41+1.21.1-neoforge]"
 ordering="AFTER"
 side="BOTH"</code></pre></div>
         <p class="small">The range above pins the documented version. For distribution, specify a range whose compatibility you have tested. The local JAR name should match your build output.</p>
@@ -648,22 +648,23 @@ DamageModificationManager.registerModifier(
 
       <section id="limitations" aria-labelledby="limitations-title">
         <div class="eyebrow">15 · Compatibility</div>
-        <h2 id="limitations-title">beta.40 integration notes</h2>
+        <h2 id="limitations-title">beta.41 integration notes</h2>
         <p>These details are useful when porting examples or comparing the two damage paths; they describe the current implementation.</p>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Damage path differences"><table><thead><tr><th scope="col">Behavior</th><th scope="col">Ordinary attack / event</th><th scope="col"><code>dealElementDamage</code></th></tr></thead><tbody>
-          <tr><th scope="row">RESIST_MOD attributes</th><td>Read from the target.</td><td>Read from the attacker, if present.</td></tr>
+          <tr><th scope="row">RESIST_MOD attributes</th><td>Read from the target.</td><td>Read from the target, including periodic damage without an attacker.</td></tr>
           <tr><th scope="row">Stages, Prism, Windswept</th><td>Included in event processing.</td><td>These event-path branches do not run.</td></tr>
           <tr><th scope="row">Attacker accumulation buildup</th><td>Applied.</td><td>Not applied.</td></tr>
           <tr><th scope="row">Wetness</th><td>Multiplies weapon/projectile accumulation.</td><td>Multiplies the sum of base and supplied points.</td></tr>
-          <tr><th scope="row">Custom DamageSource</th><td>Resolved from the incoming source and overrides.</td><td>The generated <code>hurt</code> source uses <code>abloom:physical_dmg</code>, although elemental calculations use the selected custom type.</td></tr>
+          <tr><th scope="row">Custom DamageSource</th><td>Resolved from the incoming source and overrides.</td><td>Uses the registered damage type for the element, falling back to <code>abloom:physical_dmg</code> if missing.</td></tr>
         </tbody></table></div>
         <ul>
           <li><code>setThreshold(...)</code> throws <code>UnsupportedOperationException</code>: the 100-point threshold is a constant, not a config option.</li>
-          <li><code>resetAllElementPoints(...)</code> clears built-in elements only. Clear custom-element points separately with <code>resetElementPoints</code>.</li>
-          <li>Shattered resonance calculates a resonance critical inside its helper and again in the event path. Consider this if enabling resonance critical stats.</li>
-          <li>Projectile registration's <code>allowOverride=false</code> currently does not remove the type from the override-eligible set. Test the actual behavior in integrations.</li>
-          <li><code>ElementalWeaponComponent.withElementAndAccum</code> and <code>removeElement</code> do not use the return value of <code>CustomData.update</code>. Verify writes when changing an individual stack; <code>CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -&gt; { ... })</code> is the direct component API.</li>
-          <li>A custom element without a registered personal attribute or a suitable <code>base_element</code> may not receive global elemental bonuses. JSON does not register Minecraft attributes, and there are no personal <code>PRISMATIC</code> attribute groups.</li>
+          <li><code>resetAllElementPoints(...)</code> clears all gauges and their timers. Prism keeps its selected element until the effect ends.</li>
+          <li>Shattered resonance rolls for a resonance critical once per hit.</li>
+          <li>With <code>allowOverride=false</code>, projectile attachments cannot override the registered element. The most recent registration determines this flag.</li>
+          <li><code>ElementalWeaponComponent.withElementAndAccum</code> and <code>removeElement</code> preserve unrelated item data.</li>
+          <li>Global bonuses apply even if the element lacks a personal attribute. Pure Prismatic damage still bypasses resistance.</li>
+          <li>When <code>hurt</code> rejects direct damage, gauges, effects and indicators stay unchanged. The <code>bypassKnockback</code> option preserves existing motion.</li>
         </ul>
         <details><summary>Abloom attribute reference</summary>
           <p>All IDs use the <code>abloom</code> namespace, lowercase names, and a default value of 0. In the groups below, <code>&lt;element&gt;</code> is one of the 13 non-Prismatic elements, such as <code>fire</code>.</p>
@@ -711,7 +712,7 @@ DamageModificationManager.registerModifier(
       </section>
 
       <footer>
-        <p><strong>Abloom API</strong> · Auranite Studio · GPLv3<br>Guide for 1.0.0-beta.40+1.21.1-neoforge. Content is based on the current handlers, registries, JSON loaders, and client configuration.</p>
+        <p><strong>Abloom API</strong> · Auranite Studio · GPLv3<br>Guide for 1.0.0-beta.41+1.21.1-neoforge. Content is based on the current handlers, registries, JSON loaders, and client configuration.</p>
         <a href="#overview">Back to top ↑</a>
         <a href="https://github.com/Auranite-Studio/Abloom-API">Project source</a>
         <a href="index_ru.html" lang="ru">Русская версия</a>

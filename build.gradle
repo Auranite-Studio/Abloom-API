@@ -13,6 +13,13 @@ base.archivesName = "Abloom-API"
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+sourceSets {
+    gameTest {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
 neoForge {
     version = "21.1.215"
 
@@ -24,6 +31,11 @@ neoForge {
         server {
             server()
         }
+        gameTestServer {
+            server()
+            gameDirectory = layout.buildDirectory.dir('gameTestServer')
+            systemProperty 'neoforge.gameTestServer', 'true'
+        }
 
         configureEach {
             systemProperty 'forge.logging.markers', 'REGISTRIES'
@@ -34,6 +46,7 @@ neoForge {
     mods {
         mcreator {
             sourceSet sourceSets.main
+            sourceSet sourceSets.gameTest
         }
     }
 

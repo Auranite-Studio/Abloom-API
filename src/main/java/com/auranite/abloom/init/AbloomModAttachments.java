@@ -2,6 +2,7 @@ package com.auranite.abloom.init;
 
 import com.auranite.abloom.AbloomMod;
 import com.auranite.abloom.util.IElementalType;
+
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.IEventBus;
@@ -19,14 +20,17 @@ public class AbloomModAttachments {
             DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, AbloomMod.MODID);
 
     public static final Supplier<AttachmentType<Map<IElementalType, Integer>>> ELEMENT_ACCUMULATOR =
-            ATTACHMENT_TYPES.register("element_accumulator", () ->
-                    AttachmentType.<Map<IElementalType, Integer>>builder(() -> new HashMap<>()).build()
-            );
+            ATTACHMENT_TYPES.register(
+                    "element_accumulator",
+                    () ->
+                            AttachmentType.<Map<IElementalType, Integer>>builder(
+                                            () -> new HashMap<>())
+                                    .build());
 
     public static final Supplier<AttachmentType<IElementalType>> PROJECTILE_ELEMENT =
-            ATTACHMENT_TYPES.register("projectile_element", () ->
-                    AttachmentType.<IElementalType>builder(() -> null).build()
-            );
+            ATTACHMENT_TYPES.register(
+                    "projectile_element",
+                    () -> AttachmentType.<IElementalType>builder(() -> null).build());
 
     public static void register(IEventBus modEventBus) {
         ATTACHMENT_TYPES.register(modEventBus);
@@ -50,12 +54,11 @@ public class AbloomModAttachments {
     }
 
     public static void resetPoints(LivingEntity entity, IElementalType type) {
-        getAccumulator(entity).put(type, 0);
-        // Clear prism type to prevent state leak between entity lifetimes
-        clearAttackerPrismType(entity);
+        getAccumulator(entity).remove(type);
     }
 
-    public static boolean hasReachedThreshold(LivingEntity entity, IElementalType type, int threshold) {
+    public static boolean hasReachedThreshold(
+            LivingEntity entity, IElementalType type, int threshold) {
         return getPoints(entity, type) >= threshold;
     }
 

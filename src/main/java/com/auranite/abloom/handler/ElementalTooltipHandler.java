@@ -1,13 +1,13 @@
 package com.auranite.abloom.handler;
 
-import com.auranite.abloom.*;
+import com.auranite.abloom.AbloomMod;
 import com.auranite.abloom.component.ElementalResistanceComponent;
 import com.auranite.abloom.component.ElementalWeaponComponent;
-import com.auranite.abloom.handler.ElementDamageHandler;
-import com.auranite.abloom.registries.ElementalWeaponRegistry;
 import com.auranite.abloom.init.AbloomModAttributes;
-import com.auranite.abloom.util.IElementalType;
+import com.auranite.abloom.registries.ElementalWeaponRegistry;
 import com.auranite.abloom.util.ElementalWeaponUtils;
+import com.auranite.abloom.util.IElementalType;
+
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -66,6 +66,7 @@ public class ElementalTooltipHandler {
 
     // Built-in element color map
     private static final Map<String, Integer> BUILTIN_ELEMENT_COLORS;
+
     static {
         Map<String, Integer> map = new HashMap<>();
         map.put("FIRE", 0xFF5500);
@@ -87,13 +88,13 @@ public class ElementalTooltipHandler {
 
     private static int getElementColor(IElementalType type) {
         if (type == null) return 0xFFFFFF;
-        
+
         // Check custom element registry first
         if (type.isCustom()) {
             int customColor = com.auranite.abloom.registries.CustomElementRegistry.getColor(type);
             if (customColor != 0xFFFFFF) return customColor;
         }
-        
+
         Integer color = BUILTIN_ELEMENT_COLORS.get(type.name());
         return color != null ? color : 0xFFFFFF;
     }
@@ -113,21 +114,22 @@ public class ElementalTooltipHandler {
         // Show attack stages count if weapon has stages
         boolean hasStages = ElementalWeaponRegistry.hasStages(itemId);
         if (hasStages) {
-            List<ElementalWeaponRegistry.StageData> stages = ElementalWeaponRegistry.getStages(itemId);
-            MutableComponent stagesText = Component.translatable(
-                    KEY_ATTACK_STAGES_COUNT,
-                    stages.size()
-            );
+            List<ElementalWeaponRegistry.StageData> stages =
+                    ElementalWeaponRegistry.getStages(itemId);
+            MutableComponent stagesText =
+                    Component.translatable(KEY_ATTACK_STAGES_COUNT, stages.size());
             stagesText.setStyle(stagesText.getStyle().withColor(0x00AA00));
             event.getToolTip().add(Component.literal(" ").append(stagesText));
 
             for (ElementalWeaponRegistry.StageData stage : stages) {
-                MutableComponent stageText = Component.translatable(
-                        "elemental.tooltip.stage_damage",
-                        stage.stageNumber() + 1,
-                        getElementText(stage.element()),
-                        Math.round(stage.damageMultiplier() * 100.0f));
-                stageText.setStyle(stageText.getStyle().withColor(getElementColor(stage.element())));
+                MutableComponent stageText =
+                        Component.translatable(
+                                "elemental.tooltip.stage_damage",
+                                stage.stageNumber() + 1,
+                                getElementText(stage.element()),
+                                Math.round(stage.damageMultiplier() * 100.0f));
+                stageText.setStyle(
+                        stageText.getStyle().withColor(getElementColor(stage.element())));
                 event.getToolTip().add(Component.literal(" ").append(stageText));
             }
         }
@@ -138,8 +140,9 @@ public class ElementalTooltipHandler {
         float weaponCritDamage = ElementalWeaponUtils.getCritDamage(stack);
         float resonanceFrequency = ElementalWeaponUtils.getResonanceFrequency(stack);
 
-        boolean configuredElement = ElementalWeaponComponent.hasElement(stack)
-                || ElementalWeaponRegistry.hasWeaponData(stack);
+        boolean configuredElement =
+                ElementalWeaponComponent.hasElement(stack)
+                        || ElementalWeaponRegistry.hasWeaponData(stack);
         if (type != null && configuredElement) {
             MutableComponent elementText = getElementText(type);
             event.getToolTip().add(1, elementText);
@@ -152,16 +155,26 @@ public class ElementalTooltipHandler {
         if (player != null && player instanceof LivingEntity livingEntity) {
             var critChanceHolder = AbloomModAttributes.CRIT_CHANCE.getKey();
             var critDamageHolder = AbloomModAttributes.CRIT_DMG.getKey();
-            var critChanceAttr = livingEntity.getAttribute(BuiltInRegistries.ATTRIBUTE.getHolderOrThrow(critChanceHolder));
-            var critDamageAttr = livingEntity.getAttribute(BuiltInRegistries.ATTRIBUTE.getHolderOrThrow(critDamageHolder));
+            var critChanceAttr =
+                    livingEntity.getAttribute(
+                            BuiltInRegistries.ATTRIBUTE.getHolderOrThrow(critChanceHolder));
+            var critDamageAttr =
+                    livingEntity.getAttribute(
+                            BuiltInRegistries.ATTRIBUTE.getHolderOrThrow(critDamageHolder));
             if (critChanceAttr != null) {
                 entityBonusCritChance = critChanceAttr.getValue();
             }
             if (critDamageAttr != null) {
                 entityBonusCritDamage = critDamageAttr.getValue();
             }
-            var resonanceFreqAttr = livingEntity.getAttribute(BuiltInRegistries.ATTRIBUTE.getHolderOrThrow(AbloomModAttributes.RESONANCE_FREQUENCY_BONUS.getKey()));
-            var resonanceAccumAttr = livingEntity.getAttribute(BuiltInRegistries.ATTRIBUTE.getHolderOrThrow(AbloomModAttributes.RESONANCE_ACCUMULATION_BUILDUP.getKey()));
+            var resonanceFreqAttr =
+                    livingEntity.getAttribute(
+                            BuiltInRegistries.ATTRIBUTE.getHolderOrThrow(
+                                    AbloomModAttributes.RESONANCE_FREQUENCY_BONUS.getKey()));
+            var resonanceAccumAttr =
+                    livingEntity.getAttribute(
+                            BuiltInRegistries.ATTRIBUTE.getHolderOrThrow(
+                                    AbloomModAttributes.RESONANCE_ACCUMULATION_BUILDUP.getKey()));
             if (resonanceFreqAttr != null) {
                 resonanceFrequency += (float) resonanceFreqAttr.getValue();
             }
@@ -177,39 +190,35 @@ public class ElementalTooltipHandler {
         if (totalCritChance > 0.0 || totalCritDamage > 0.0) {
             if (totalCritChance > 0.0) {
                 int totalPercent = Math.round((float) Math.min(totalCritChance, 2.0) * 100);
-                MutableComponent critChanceText = Component.translatable(
-                        KEY_CRIT_CHANCE,
-                        totalPercent + "%"
-                );
+                MutableComponent critChanceText =
+                        Component.translatable(KEY_CRIT_CHANCE, totalPercent + "%");
                 critChanceText.setStyle(critChanceText.getStyle().withColor(0x00AA00));
                 event.getToolTip().add(Component.literal(" ").append(critChanceText));
             }
             if (totalCritDamage > 0.0) {
                 int totalPercent = Math.round((float) totalCritDamage * 100);
-                MutableComponent critDamageText = Component.translatable(
-                        KEY_CRIT_DAMAGE,
-                        totalPercent + "%"
-                );
+                MutableComponent critDamageText =
+                        Component.translatable(KEY_CRIT_DAMAGE, totalPercent + "%");
                 critDamageText.setStyle(critDamageText.getStyle().withColor(0x00AA00));
                 event.getToolTip().add(Component.literal(" ").append(critDamageText));
             }
         }
 
         // Show resonance frequency if present
-        if (type != null && resonanceFrequency > 0.0f && accumPoints > 1.0f && !type.isPrismatic()) {
-            MutableComponent resonanceText = Component.translatable(
-                    KEY_RESONANCE_FREQUENCY,
-                    Math.round(resonanceFrequency)
-            );
+        if (type != null
+                && resonanceFrequency > 0.0f
+                && accumPoints > 1.0f
+                && !type.isPrismatic()) {
+            MutableComponent resonanceText =
+                    Component.translatable(KEY_RESONANCE_FREQUENCY, Math.round(resonanceFrequency));
             resonanceText.setStyle(resonanceText.getStyle().withColor(0x00AA00));
             event.getToolTip().add(Component.literal(" ").append(resonanceText));
         }
 
         if (type != null && accumPoints > 1.0f && !type.isPrismatic()) {
-            MutableComponent accumText = Component.translatable(
-                    KEY_ACCUM_POINTS,
-                    String.format("%d", Math.round(accumPoints))
-            );
+            MutableComponent accumText =
+                    Component.translatable(
+                            KEY_ACCUM_POINTS, String.format("%d", Math.round(accumPoints)));
             accumText.setStyle(accumText.getStyle().withColor(0x00AA00));
             event.getToolTip().add(Component.literal(" ").append(accumText));
         }
@@ -217,23 +226,24 @@ public class ElementalTooltipHandler {
 
     private static MutableComponent getElementText(IElementalType type) {
         // Check built-in types first
-        String key = switch (type.name()) {
-            case "FIRE" -> KEY_ELEMENT_FIRE;
-            case "PHYSICAL" -> KEY_ELEMENT_PHYSICAL;
-            case "WIND" -> KEY_ELEMENT_WIND;
-            case "WATER" -> KEY_ELEMENT_WATER;
-            case "EARTH" -> KEY_ELEMENT_EARTH;
-            case "ICE" -> KEY_ELEMENT_ICE;
-            case "ELECTRIC" -> KEY_ELEMENT_ELECTRIC;
-            case "ENERGY" -> KEY_ELEMENT_ENERGY;
-            case "NATURAL" -> KEY_ELEMENT_NATURAL;
-            case "QUANTUM" -> KEY_ELEMENT_QUANTUM;
-            case "ETHER" -> KEY_ELEMENT_ETHER;
-            case "LIGHT" -> KEY_ELEMENT_LIGHT;
-            case "SHADOW" -> KEY_ELEMENT_SHADOW;
-            case "PRISMATIC" -> KEY_ELEMENT_PRISMATIC;
-            default -> null;
-        };
+        String key =
+                switch (type.name()) {
+                    case "FIRE" -> KEY_ELEMENT_FIRE;
+                    case "PHYSICAL" -> KEY_ELEMENT_PHYSICAL;
+                    case "WIND" -> KEY_ELEMENT_WIND;
+                    case "WATER" -> KEY_ELEMENT_WATER;
+                    case "EARTH" -> KEY_ELEMENT_EARTH;
+                    case "ICE" -> KEY_ELEMENT_ICE;
+                    case "ELECTRIC" -> KEY_ELEMENT_ELECTRIC;
+                    case "ENERGY" -> KEY_ELEMENT_ENERGY;
+                    case "NATURAL" -> KEY_ELEMENT_NATURAL;
+                    case "QUANTUM" -> KEY_ELEMENT_QUANTUM;
+                    case "ETHER" -> KEY_ELEMENT_ETHER;
+                    case "LIGHT" -> KEY_ELEMENT_LIGHT;
+                    case "SHADOW" -> KEY_ELEMENT_SHADOW;
+                    case "PRISMATIC" -> KEY_ELEMENT_PRISMATIC;
+                    default -> null;
+                };
 
         MutableComponent text;
         if (key != null) {
@@ -257,13 +267,16 @@ public class ElementalTooltipHandler {
 
     private static void handleResistanceTooltip(ItemStack stack, ItemTooltipEvent event) {
         if (!ElementalResistanceComponent.hasResistance(stack)
-                && com.auranite.abloom.registries.ArmorResistanceRegistry.getResistances(stack).isEmpty()) {
+                && com.auranite.abloom.registries.ArmorResistanceRegistry.getResistances(stack)
+                        .isEmpty()) {
             return;
         }
 
-        Map<IElementalType, Float> resistances = ElementalResistanceComponent.getAllResistances(stack);
-        for (Map.Entry<IElementalType, Float> entry : com.auranite.abloom.registries.ArmorResistanceRegistry
-                .getResistances(stack).entrySet()) {
+        Map<IElementalType, Float> resistances =
+                ElementalResistanceComponent.getAllResistances(stack);
+        for (Map.Entry<IElementalType, Float> entry :
+                com.auranite.abloom.registries.ArmorResistanceRegistry.getResistances(stack)
+                        .entrySet()) {
             resistances.merge(entry.getKey(), entry.getValue(), Float::sum);
         }
         if (resistances.isEmpty()) return;
@@ -285,23 +298,24 @@ public class ElementalTooltipHandler {
 
     private static MutableComponent getResistanceText(IElementalType type, float resistance) {
         // Check built-in types first
-        String key = switch (type.name()) {
-            case "FIRE" -> KEY_RESISTANCE_FIRE;
-            case "PHYSICAL" -> KEY_RESISTANCE_PHYSICAL;
-            case "WIND" -> KEY_RESISTANCE_WIND;
-            case "WATER" -> KEY_RESISTANCE_WATER;
-            case "EARTH" -> KEY_RESISTANCE_EARTH;
-            case "ICE" -> KEY_RESISTANCE_ICE;
-            case "ELECTRIC" -> KEY_RESISTANCE_ELECTRIC;
-            case "ENERGY" -> KEY_RESISTANCE_ENERGY;
-            case "NATURAL" -> KEY_RESISTANCE_NATURAL;
-            case "QUANTUM" -> KEY_RESISTANCE_QUANTUM;
-            case "ETHER" -> KEY_RESISTANCE_ETHER;
-            case "LIGHT" -> KEY_RESISTANCE_LIGHT;
-            case "SHADOW" -> KEY_RESISTANCE_SHADOW;
-            case "PRISMATIC" -> KEY_RESISTANCE_PRISMATIC;
-            default -> null;
-        };
+        String key =
+                switch (type.name()) {
+                    case "FIRE" -> KEY_RESISTANCE_FIRE;
+                    case "PHYSICAL" -> KEY_RESISTANCE_PHYSICAL;
+                    case "WIND" -> KEY_RESISTANCE_WIND;
+                    case "WATER" -> KEY_RESISTANCE_WATER;
+                    case "EARTH" -> KEY_RESISTANCE_EARTH;
+                    case "ICE" -> KEY_RESISTANCE_ICE;
+                    case "ELECTRIC" -> KEY_RESISTANCE_ELECTRIC;
+                    case "ENERGY" -> KEY_RESISTANCE_ENERGY;
+                    case "NATURAL" -> KEY_RESISTANCE_NATURAL;
+                    case "QUANTUM" -> KEY_RESISTANCE_QUANTUM;
+                    case "ETHER" -> KEY_RESISTANCE_ETHER;
+                    case "LIGHT" -> KEY_RESISTANCE_LIGHT;
+                    case "SHADOW" -> KEY_RESISTANCE_SHADOW;
+                    case "PRISMATIC" -> KEY_RESISTANCE_PRISMATIC;
+                    default -> null;
+                };
 
         MutableComponent text;
         if (key != null) {
@@ -323,7 +337,7 @@ public class ElementalTooltipHandler {
         int percentage = Math.round(resistance * 100);
         String sign = percentage > 0 ? "+" : "";
         MutableComponent percentageText = Component.literal(" " + sign + percentage + "%");
-        
+
         int color = percentage >= 0 ? 0x00FF00 : 0xFF0000;
         percentageText.setStyle(percentageText.getStyle().withColor(color));
 

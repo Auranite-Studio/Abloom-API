@@ -3,7 +3,7 @@ package com.auranite.abloom.effect;
 import com.auranite.abloom.handler.ElementDamageHandler;
 import com.auranite.abloom.init.AbloomModEffects;
 import com.auranite.abloom.util.ElementType;
-import net.minecraft.world.damagesource.DamageSource;
+
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
@@ -26,7 +26,10 @@ public class BurnEffect extends MobEffect {
         Level level = entity.level();
 
         boolean inWater = level.isWaterAt(entity.blockPosition());
-        boolean inRain = level.isRaining() && level.canSeeSkyFromBelowWater(entity.blockPosition()) && !entity.isInWater();
+        boolean inRain =
+                level.isRaining()
+                        && level.canSeeSkyFromBelowWater(entity.blockPosition())
+                        && !entity.isInWater();
         boolean HasFreezeEffect = entity.hasEffect(AbloomModEffects.FREEZE);
         boolean isFreezing = entity.isFreezing();
 

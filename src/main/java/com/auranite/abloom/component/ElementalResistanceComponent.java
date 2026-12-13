@@ -1,6 +1,7 @@
 package com.auranite.abloom.component;
 
 import com.auranite.abloom.util.IElementalType;
+
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -23,16 +24,18 @@ public class ElementalResistanceComponent {
             return CustomData.EMPTY;
         }
 
-        return CustomData.EMPTY.update(tag -> {
-            var resistanceTag = tag.getCompound(ELEMENT_RESISTANCE_KEY);
-            for (Map.Entry<IElementalType, Float> entry : resistanceMap.entrySet()) {
-                if (entry.getKey() != null && entry.getValue() != null) {
-                    float clampedValue = Math.max(-0.99f, Math.min(0.99f, entry.getValue()));
-                    resistanceTag.putFloat(entry.getKey().name(), clampedValue);
-                }
-            }
-            tag.put(ELEMENT_RESISTANCE_KEY, resistanceTag);
-        });
+        return CustomData.EMPTY.update(
+                tag -> {
+                    var resistanceTag = tag.getCompound(ELEMENT_RESISTANCE_KEY);
+                    for (Map.Entry<IElementalType, Float> entry : resistanceMap.entrySet()) {
+                        if (entry.getKey() != null && entry.getValue() != null) {
+                            float clampedValue =
+                                    Math.max(-0.99f, Math.min(0.99f, entry.getValue()));
+                            resistanceTag.putFloat(entry.getKey().name(), clampedValue);
+                        }
+                    }
+                    tag.put(ELEMENT_RESISTANCE_KEY, resistanceTag);
+                });
     }
 
     public static ItemStack withResistance(ItemStack stack, IElementalType type, float resistance) {
@@ -42,30 +45,37 @@ public class ElementalResistanceComponent {
         final IElementalType finalType = type;
 
         CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
-        customData = customData.update(tag -> {
-            var resistanceTag = tag.getCompound(ELEMENT_RESISTANCE_KEY);
-            resistanceTag.putFloat(finalType.name(), clampedResistance);
-            tag.put(ELEMENT_RESISTANCE_KEY, resistanceTag);
-        });
+        customData =
+                customData.update(
+                        tag -> {
+                            var resistanceTag = tag.getCompound(ELEMENT_RESISTANCE_KEY);
+                            resistanceTag.putFloat(finalType.name(), clampedResistance);
+                            tag.put(ELEMENT_RESISTANCE_KEY, resistanceTag);
+                        });
         stack.set(DataComponents.CUSTOM_DATA, customData);
 
         return stack;
     }
 
-    public static ItemStack withResistances(ItemStack stack, Map<IElementalType, Float> resistanceMap) {
+    public static ItemStack withResistances(
+            ItemStack stack, Map<IElementalType, Float> resistanceMap) {
         if (stack == null || stack.isEmpty() || resistanceMap == null) return stack;
 
         CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
-        customData = customData.update(tag -> {
-            var resistanceTag = tag.getCompound(ELEMENT_RESISTANCE_KEY);
-            for (Map.Entry<IElementalType, Float> entry : resistanceMap.entrySet()) {
-                if (entry.getKey() != null && entry.getValue() != null) {
-                    float clampedValue = Math.max(-0.99f, Math.min(0.99f, entry.getValue()));
-                    resistanceTag.putFloat(entry.getKey().name(), clampedValue);
-                }
-            }
-            tag.put(ELEMENT_RESISTANCE_KEY, resistanceTag);
-        });
+        customData =
+                customData.update(
+                        tag -> {
+                            var resistanceTag = tag.getCompound(ELEMENT_RESISTANCE_KEY);
+                            for (Map.Entry<IElementalType, Float> entry :
+                                    resistanceMap.entrySet()) {
+                                if (entry.getKey() != null && entry.getValue() != null) {
+                                    float clampedValue =
+                                            Math.max(-0.99f, Math.min(0.99f, entry.getValue()));
+                                    resistanceTag.putFloat(entry.getKey().name(), clampedValue);
+                                }
+                            }
+                            tag.put(ELEMENT_RESISTANCE_KEY, resistanceTag);
+                        });
         stack.set(DataComponents.CUSTOM_DATA, customData);
 
         return stack;
@@ -99,7 +109,8 @@ public class ElementalResistanceComponent {
         var resistanceTag = tag.getCompound(ELEMENT_RESISTANCE_KEY);
 
         // Check built-in types
-        for (com.auranite.abloom.util.ElementType type : com.auranite.abloom.util.ElementType.values()) {
+        for (com.auranite.abloom.util.ElementType type :
+                com.auranite.abloom.util.ElementType.values()) {
             if (resistanceTag.contains(type.name())) {
                 result.put(type, resistanceTag.getFloat(type.name()));
             }
@@ -108,8 +119,9 @@ public class ElementalResistanceComponent {
         // Check custom types
         for (String customName : com.auranite.abloom.util.ElementType.getCustomTypeNames()) {
             if (resistanceTag.contains(customName)) {
-                com.auranite.abloom.util.ElementType.CustomElementType customType = 
-                    com.auranite.abloom.util.ElementType.getCustomTypeByName(customName).orElse(null);
+                com.auranite.abloom.util.ElementType.CustomElementType customType =
+                        com.auranite.abloom.util.ElementType.getCustomTypeByName(customName)
+                                .orElse(null);
                 if (customType != null) {
                     result.put(customType, resistanceTag.getFloat(customName));
                 }
@@ -131,8 +143,10 @@ public class ElementalResistanceComponent {
         var resistanceTag = tag.getCompound(ELEMENT_RESISTANCE_KEY);
 
         // Check built-in types
-        for (com.auranite.abloom.util.ElementType type : com.auranite.abloom.util.ElementType.values()) {
-            if (resistanceTag.contains(type.name()) && resistanceTag.getFloat(type.name()) != 0.0f) {
+        for (com.auranite.abloom.util.ElementType type :
+                com.auranite.abloom.util.ElementType.values()) {
+            if (resistanceTag.contains(type.name())
+                    && resistanceTag.getFloat(type.name()) != 0.0f) {
                 return true;
             }
         }
@@ -168,18 +182,20 @@ public class ElementalResistanceComponent {
 
         CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
         if (customData != null) {
-            customData = customData.update(tag -> {
-                if (tag.contains(ELEMENT_RESISTANCE_KEY)) {
-                    var resistanceTag = tag.getCompound(ELEMENT_RESISTANCE_KEY);
-                    resistanceTag.remove(type.name());
+            customData =
+                    customData.update(
+                            tag -> {
+                                if (tag.contains(ELEMENT_RESISTANCE_KEY)) {
+                                    var resistanceTag = tag.getCompound(ELEMENT_RESISTANCE_KEY);
+                                    resistanceTag.remove(type.name());
 
-                    if (resistanceTag.isEmpty()) {
-                        tag.remove(ELEMENT_RESISTANCE_KEY);
-                    } else {
-                        tag.put(ELEMENT_RESISTANCE_KEY, resistanceTag);
-                    }
-                }
-            });
+                                    if (resistanceTag.isEmpty()) {
+                                        tag.remove(ELEMENT_RESISTANCE_KEY);
+                                    } else {
+                                        tag.put(ELEMENT_RESISTANCE_KEY, resistanceTag);
+                                    }
+                                }
+                            });
             stack.set(DataComponents.CUSTOM_DATA, customData);
         }
 

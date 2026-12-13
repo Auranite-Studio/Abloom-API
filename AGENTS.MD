@@ -1,13 +1,13 @@
 # Руководство по репозиторию Abloom API
 
-Этот файл описывает текущий код и правила работы со всем репозиторием. Источники: `src/main/java`, `src/main/resources`, настройки Gradle и [документация разработчика](docs/index_dev.html). При расхождении примеров из HTML с реализацией ориентируйтесь на код; известные различия перечислены ниже.
+Руководство относится ко всему репозиторию. При расхождении [русской](docs/index_ru.html) или [английской](docs/index.html) документации с реализацией сверяйтесь с `src/main/java`, `src/main/resources`, тестами и настройками Gradle.
 
 ## Назначение и окружение
 
 - Abloom API — библиотечный мод с элементальным уроном, накоплением резонанса, эффектами, оружием с несколькими стадиями атаки, сопротивлениями и API интеграции.
 - Minecraft **1.21.1**, NeoForge **21.1.215**, Java toolchain **21**, Gradle Wrapper **8.10**, плагин `net.neoforged.moddev` **2.0.107**. Используйте API `net.neoforged.*`; Forge-примеры из HTML требуют адаптации.
 - Mod ID: `abloom`; основной пакет: `com.auranite.abloom`; точка входа: `AbloomMod` с `@Mod("abloom")`.
-- Текущая версия: `1.0.0-beta.40+1.21.1-neoforge`; она указана отдельно в `build.gradle` и `src/main/resources/META-INF/neoforge.mods.toml`. При изменении версии обновляйте оба места.
+- Текущая версия: `1.0.0-beta.41+1.21.1-neoforge`; она указана отдельно в `build.gradle` и `src/main/resources/META-INF/neoforge.mods.toml`. При изменении версии обновляйте оба места.
 - Лицензия: GPLv3. Мод рассчитан на клиент и сервер.
 - Исходники компилируются в UTF-8. В Java встречаются английские и русские комментарии, отступы различаются между файлами; сохраняйте стиль изменяемого участка.
 
@@ -38,7 +38,7 @@
 
 Ресурсы находятся в `src/main/resources/`: `data/abloom/` содержит определения урона, оружия, брони и тегов, `assets/abloom/` — модели, текстуры эффектов и переводы `en_us.json`/`ru_ru.json`. Четырнадцать предметов `abloom:<element>_stick` зарегистрированы как обычные `Item`; их боевые свойства задаются JSON.
 
-`docs/index.html` и `docs/index_dev.html` — статические HTML-страницы. Workflow `.github/workflows/wiki_page.yml` публикует каталог `docs` в GitHub Pages при push в ветку `1.21.1` или ручном запуске; Java-сборку он не проверяет.
+Workflow `.github/workflows/static.yml` публикует каталог `docs` в GitHub Pages при push в ветку `1.21.1` или ручном запуске. Java-сборка в этот workflow не входит.
 
 ## Сборка и проверка изменений
 
@@ -51,11 +51,13 @@
 .\gradlew.bat build
 .\gradlew.bat runClient
 .\gradlew.bat runServer
+.\gradlew.bat runGameTestServer
 ```
 
 - На Unix-подобных системах используйте `./gradlew`; в PowerShell — `./gradlew.bat`. Gradle запускается wrapper-версией 8.10; компиляции нужен Java toolchain 21. `settings.gradle` подключает Foojay resolver, JVM запуска Gradle и Java toolchain проекта могут различаться.
 - Артефакты сборки: `build/libs/`; локальное игровое окружение: `run/`. Не редактируйте результаты сборки и кеши вместо исходников.
-- `build.gradle` подключает JUnit Jupiter 5 и включает `useJUnitPlatform()` и NeoForge `unitTest` для `mods.mcreator`. Unit-тесты находятся в `src/test/java`; сейчас они проверяют резисты компонентов, парсинг моделей данных, крит-роллы, клиентское хранилище накопления, реестры, callback-приоритеты и поиск элементов. Запускайте `./gradlew.bat test` в PowerShell или `./gradlew test` в Unix shell; отдельная настройка GameTest, линтер и formatter не объявлены. Успешный `test`/`build` сам по себе не подтверждает боевые механики.
+- Задача `test` запускает JUnit Jupiter 5 с NeoForge `unitTest` для `mods.mcreator`. В `src/test/java` проверяются компоненты, загрузка JSON, реестры, стадии, криты, приоритеты callbacks, поиск элементов, клиентское хранилище и ограничения сетевого снимка.
+- Серверные GameTest запускаются отдельно через `runGameTestServer` в `build/gameTestServer/`. Семь сценариев в [CombatGameTests.java](src/gameTest/java/com/auranite/abloom/handler/CombatGameTests.java) проверяют установку и снятие переопределений датапака, пользовательские шкалы, порог и нулевой урон, крит Windswept, прямой урон, время действия Prism и переопределение элемента снаряда.
 - Для Java-изменений выполняйте подходящую компиляцию/сборку. Для изменений только документации достаточно проверки ссылок, примеров и `git diff --check`.
 - Механики проверяйте в игре: обычный удар, достижение 100 очков, сопротивление/слабость и броня, стадии с паузой между ударами, обычный/мультикрит, DoT, Windswept, Prism и пользовательский элемент. Для изменений данных отдельно проверяйте `/reload`, удаление override и вход клиента на сервер.
 - При изменениях общих классов проверяйте выделенный сервер: успешный запуск клиента не выявляет все обращения к клиентским классам на сервере.
@@ -72,7 +74,7 @@
 
 Оружие, броня и custom elements хранят datapack-данные отдельно от Java/API-регистраций; активное значение датапака имеет приоритет над Java-значением. `clearDatapackRegistrations()` и `clearDatapackElements()` предназначены для reload; полные `clear()`/`clearAll()` удаляют также регистрации из кода. Перед накладкой активных weapon overrides provider заново загружает mod-resource определения, чтобы пустой или изменённый world datapack не стирал встроенные weapon registrations. Не заменяйте reload-очистку полным `clear()`.
 
-Очки резонанса хранятся на `LivingEntity` в attachment `ELEMENT_ACCUMULATOR` как `Map<IElementalType, Integer>`. Элемент снаряда хранится в `PROJECTILE_ELEMENT`; эти attachments объявлены без сериализации на диск. Тип Prism атакующего записывается в persistent data под ключом `Abloom_AttackerPrismType`.
+Очки резонанса хранятся на `LivingEntity` в attachment `ELEMENT_ACCUMULATOR` как `Map<IElementalType, Integer>`. Элемент снаряда хранится в `PROJECTILE_ELEMENT`; эти attachments объявлены без сериализации на диск. Тип Prism атакующего записывается в persistent data под ключом `Abloom_AttackerPrismType`. При завершении эффекта `AbloomModEffects` удаляет этот ключ.
 
 ## Типы элементов и резонанс
 
@@ -137,13 +139,13 @@ effectiveAccum = weaponOrProjectileAccum × (1 + attacker.buildup)
 points = round(round((int)baseAccumulation + effectiveAccum) × max(0.001, 1 - R))
 ```
 
-`baseAccumulation` по умолчанию 0. Event-путь применяет Wetness и buildup к накоплению оружия/снаряда, затем добавляет целую часть `baseAccumulation`, округляет и применяет `R`. Сопротивление уменьшает и урон, и накопление; сумма сопротивлений брони отдельно ограничивается `[-0.99, 0.99]`. Для каждого слота складываются сопротивление `ItemStack` и значение актуального `ArmorResistanceRegistry`. Урон до резонансного множителя получает сопротивление, `INCOMING_DMG` цели и бонус урона атакующего; код применяет промежуточные нижние пределы (`0.001` для сопротивления/входящего модификатора, затем `0` для бонуса атакующего). Pure `PRISMATIC` в event-пути игнорирует сопротивления и пропускает обычное накопление. `ElementResistanceManager.calculateReducedDamage(...)` и `calculateAccumulationPoints(...)` учитывают только базовый уровень сопротивления, а не полную формулу.
+`baseAccumulation` по умолчанию 0. Event-путь применяет Wetness и buildup к накоплению оружия/снаряда, затем добавляет целую часть `baseAccumulation`, округляет и применяет `R`. Сопротивление уменьшает и урон, и накопление; сумма сопротивлений брони отдельно ограничивается `[-0.99, 0.99]`. Для каждого слота складываются сопротивление `ItemStack` и значение актуального `ArmorResistanceRegistry`. Оба пути используют `ElementDamageProcessor.Hit`. Сопротивление и `INCOMING_DMG` берутся с цели, пробивание и бонус урона — с атакующего. Глобальные модификаторы работают и при отсутствии персонального атрибута. После каждого множителя урон ограничивается снизу нулём. При нулевом результате очки и эффекты резонанса не применяются. Чистый `PRISMATIC` в event-пути игнорирует сопротивления и пропускает обычное накопление. `ElementResistanceManager.calculateReducedDamage(...)` и `calculateAccumulationPoints(...)` учитывают только базовый уровень сопротивления, а не полную формулу.
 
-На пороговом ударе применяется множитель резонанса и крит из `RESONANCE_CRIT_CHANCE`/`RESONANCE_CRIT_DMG`; крит-статы оружия туда не переносятся. На обычном ударе складываются обычные атрибуты и crit-данные оружия/компонента. `CriticalHitCalculator` ограничивает шанс `[0, 2]`, бонус крит-урона `[0, 10]`; крит даёт `damage × (1 + critDamage)`, а при шансе выше 1 избыток становится вероятностью удвоить результат. Например, при 150% шанса крит гарантирован и с вероятностью 50% удваивается ещё раз; при 200% удвоение гарантировано. В числах урона используются `!!`/`!!!`. В `triggerShatteredResonanceExplosion(...)` уже рассчитывается resonance crit; event-ветка Windswept затем вызывает crit calculator ещё раз — учитывайте это при изменении shattered-пути.
+На пороговом ударе применяется множитель резонанса и крит из `RESONANCE_CRIT_CHANCE`/`RESONANCE_CRIT_DMG`; крит-статы оружия туда не переносятся. На обычном ударе складываются обычные атрибуты и crit-данные оружия/компонента. `CriticalHitCalculator` ограничивает шанс `[0, 2]`, бонус крит-урона `[0, 10]`; крит даёт `damage × (1 + critDamage)`, а при шансе выше 1 избыток становится вероятностью удвоить результат. Например, при 150% шанса крит гарантирован и с вероятностью 50% удваивается ещё раз; при 200% удвоение гарантировано. В числах урона используются `!!`/`!!!`. В ветке Windswept резонансный крит рассчитывается один раз. Это правило действует и при вызове `triggerShatteredResonanceExplosion(...)`.
 
-Отдельный публичный путь `dealElementDamage(...)` вызывает прямой расчёт в `ElementDamageProcessor`, затем `hurt(...)` под защитой от повторного расчёта. Он используется эффектами DoT и отличается от event-пути: не применяет weapon stages, Prism conversion или Windswept-ветку, не использует buildup-атрибут, зато применяет Wetness к сумме base + переданные accumulation points. Прямой путь исторически берёт `RESIST_MOD` с атакующего, тогда как event-путь — с цели. Для custom type при создании `DamageSource` пока используется `abloom:physical_dmg`. Проверяйте эти пути отдельно; `applyElementalDamageInstant(...)` вызывает прямой путь.
+Прямой путь `dealElementDamage(...)` используется в DoT и `applyElementalDamageInstant(...)`. Он пропускает стадии, конверсию Prism, Windswept и buildup. Wetness применяется к сумме базовых и переданных очков. Для пользовательского элемента ищется зарегистрированный тип урона элемента, запасной вариант — `abloom:physical_dmg`. При `bypassKnockback` источник учитывает `DamageTypeTags.NO_KNOCKBACK`. Очки, эффекты и отображение результата применяются только после успешного `hurt(...)` под защитой от повторного расчёта.
 
-Основной API: `dealElementDamage`, `addElementPoints`, `getElementPoints`, `resetElementPoints`, `resetAllElementPoints`, `getAccumulationProgress`, `triggerShatteredResonanceExplosion`. `addElementPoints(...)` добавляет очки с базовым сопротивлением, отмечает время последнего урона и синхронизирует состояние, но сам не запускает пороговый эффект. `resetAllElementPoints(...)` по-прежнему сбрасывает только встроенные элементы. Сохраняйте имеющиеся перегрузки с `ElementType`: они поддерживают бинарную совместимость интеграций, тогда как новые вызовы принимают `IElementalType`.
+Основной API: `dealElementDamage`, `addElementPoints`, `getElementPoints`, `resetElementPoints`, `resetAllElementPoints`, `getAccumulationProgress`, `triggerShatteredResonanceExplosion`. `addElementPoints(...)` добавляет очки с базовым сопротивлением, отмечает время последнего урона и синхронизирует состояние, но сам не запускает пороговый эффект. `resetAllElementPoints(...)` очищает все шкалы, включая пользовательские, и их таймеры. При одновременном истечении нескольких таймеров сервер отправляет одно обновление на сущность. Сохраняйте имеющиеся перегрузки с `ElementType`: они поддерживают бинарную совместимость интеграций, тогда как новые вызовы принимают `IElementalType`.
 
 ## Атрибуты и эффекты
 
@@ -178,11 +180,11 @@ points = round(round((int)baseAccumulation + effectiveAccum) × max(0.001, 1 - R
 
 - Для Java-регистрации оружия есть `registerWeapon(Item, ...)`, `registerBuiltinWeapon(ResourceLocation, ...)`, `registerBuiltinWeaponWithStage(...)`; для брони — `ArmorResistanceRegistry.registerArmor(...)`.
 - До шести стадий: в Java индексы **0–5**, в JSON-объекте и UI **1–6**. Стадия задаёт элемент, накопление и долю урона (`0.2` = 20%, по умолчанию `1.0`). Crit chance, crit damage и частота общие для оружия.
-- Прогрессия хранится в `WeaponStageTracker` по паре **атакующий–цель**, а не в `ItemStack`. Cooldown сброса равен `(1 / attackSpeed + 1.5) × 20` тиков, fallback attack speed — 1.6; записи без доступа очищаются после 600 тиков, lifecycle cleanup также удаляет пары с ушедшей/умершей сущностью. При истёкшем cooldown текущий и следующий удар используют стадию 0. `ElementalWeaponRegistry.getCurrentStage(...)` просто возвращает первую стадию и не отражает прогрессию.
+- Прогрессия хранится в `WeaponStageTracker` по паре **атакующий–цель**, а не в `ItemStack`. Cooldown сброса равен `(1 / attackSpeed + 1.5) × 20` тиков, fallback attack speed — 1.6; записи без доступа очищаются после 600 тиков, lifecycle cleanup также удаляет пары с ушедшей/умершей сущностью. Смена предмета сохраняет серию. После паузы длиннее cooldown текущий и следующий удар используют стадию 0 благодаря `repeatFirst`. `WeaponStageTracker.markAttack(...)` обновляет время удара. Для первой стадии определения используйте `ElementalWeaponRegistry.getFirstStage(...)`. Устаревший `getCurrentStage(...)` также возвращает первую стадию.
 - `base_element` оружия нужен для базового определения и подсказки; при атаке стадией сопротивление считается по фактически выбранному элементу после overrides/конверсии.
-- `ElementalWeaponComponent` использует ключи `element_type`, `accum_points`, `crit_chance`, `crit_damage`, `resonance_frequency`. `ElementalResistanceComponent` хранит map `elemental_resistance_bonus` в `CUSTOM_DATA`; значения ограничиваются `[-0.99, 0.99]`.
+- `ElementalWeaponComponent` использует ключи `element_type`, `accum_points`, `crit_chance`, `crit_damage`, `resonance_frequency`. `ElementalResistanceComponent` хранит map `elemental_resistance_bonus` в `CUSTOM_DATA`; значения ограничиваются `[-0.99, 0.99]`. При записи и удалении свойств сохраняйте результат `CustomData.update(...)` и посторонние ключи NBT.
 - `ElementalWeaponUtils` суммирует crit/frequency из реестра и компонента. `ElementDamageHandler.getEffectiveElementType(...)` также проверяет зачарования. Для проверки реальной регистрации используйте `isElemental`/`hasWeaponData`/`getRegisteredElementType`: некоторые getters возвращают `PHYSICAL` как fallback даже для незарегистрированных предметов.
-- `ElementalProjectileRegistry` поддерживает регистрацию по `EntityType` и классу, attachments и helpers создания/запуска. Наследование элемента включено по умолчанию, но применяется в `applyElementToProjectile(...)`/helpers; для собственного пути создания снаряда вызывайте соответствующий API.
+- `ElementalProjectileRegistry` поддерживает регистрацию по `EntityType` и классу, attachments и helpers создания/запуска. Наследование элемента включено по умолчанию, но применяется в `applyElementToProjectile(...)`/helpers; для собственного пути создания снаряда вызывайте соответствующий API. При `allowOverride=true` attachment имеет приоритет над зарегистрированным элементом типа. Повторная регистрация с `false` снимает это разрешение.
 - Стандартные соответствия снарядов находятся в `AbloomModElementalProjectiles.registerAll()`: например, fireball → FIRE, dragon fireball/wither skull → QUANTUM, trident → WATER, snowball → ICE. ARROW в этом списке не зарегистрирован.
 
 ## Формат датапаков
@@ -198,7 +200,7 @@ data/abloom/tags/entity_type/element_resistance/<element>/weakness.json
 data/<namespace>/damage_type/<name>.json
 ```
 
-Пример оружия с двумя стадиями по формату `docs/index_dev.html`:
+Пример JSON для оружия с двумя стадиями
 
 ```json
 {
@@ -240,7 +242,7 @@ data/<namespace>/damage_type/<name>.json
 
 - Обязателен `element_id`. Цвет принимает десятичное число или строку `0xRRGGBB`, default — белый. `can_resonance_accumulation` по умолчанию `true`.
 - `base_element` используется в атрибутах custom-элемента и как default для резонансного множителя. Без явного `resonance_dmg_multiplier` используется множитель встроенного base element либо `1.0`, если подходящего встроенного base нет. Явное значение имеет приоритет.
-- Если задан `resonance_effect`, обязательны существующий ID эффекта и `config` с `duration > 0`, `amplifier >= 0`. JSON не создаёт новый `MobEffect`; его должен зарегистрировать соответствующий мод. `can_resonance_accumulation=false` не запрещает набирать очки: флаг проверяется при применении custom threshold/shattered resonance. Для threshold points всё равно сбрасываются.
+- Если задан `resonance_effect`, обязательны существующий ID эффекта и `config` с `duration > 0`, `amplifier >= 0`. JSON не создаёт новый `MobEffect`; его должен зарегистрировать соответствующий мод. `can_resonance_accumulation=false` отключает накопление, включая `addElementPoints(...)`, пороговый резонанс и shattered resonance. Проверка сосредоточена в `ResonanceHandler.canResonate(...)`.
 - `override_damage_types` сопоставляет namespaced ID входящего damage type с элементом. Сгенерированный ID самого custom-элемента — `<namespace>:<path>_dmg`; описание custom-элемента само не создаёт запись Minecraft damage type.
 - Иконка выбирается среди уже зарегистрированных эффектов: built-in auto-generated resonance effect; у custom — явный `resonance_display_effect`, затем auto-generated `<namespace>:<path>_resonance`, затем эффект из `resonance_effect`, иначе цветной квадрат. Новые `MobEffect` динамически не регистрируются.
 - Для собственных текстов используйте translation keys и добавляйте их в ресурсы языка своего мода. Установленный датапак проверяйте в каталоге мира `datapacks/`, через `/reload` и сообщения providers в логах.
@@ -250,32 +252,18 @@ data/<namespace>/damage_type/<name>.json
 - Авторитетное боевое состояние находится на сервере. Сеть использует NeoForge `CustomPacketPayload`, `Type` и `StreamCodec`; обработчики применяют данные через `context.enqueueWork(...)`. `SyncAbloomDataMessage` синхронизирует активные JSON-определения custom elements/weapons/armor при reload и входе игрока; клиент регистрирует их в локальных реестрах в серверном порядке приоритета.
 - `SpawnDamageNumberPacket`/`SpawnStatusTextPacket` отправляются отслеживающим игрокам, `SyncEntityEffectsMessage`/`SyncResonanceAccumulationMessage` — также самой сущности-игроку; данные отправляются и при начале tracking. Пустые списки/карты очищают клиентское состояние.
 - Клиент читает `ClientEntityEffectsStorage` и `ClientResonanceAccumulationStorage`. Рендер проходит через `ClientEventHandler`, `EffectRenderUtil`, `ResonanceDisplayUtil`; числа и тексты — через `DamageNumbers` → `DamageNumbersHandler` → `DamageNumbersImpl`/`TextParticle`.
+- `DamageNumbersImpl` задаёт скорость числа через `setParticleSpeed(...)` после создания частицы, поскольку конструктор `Particle` меняет начальную скорость. `TextParticle` живёт 32 тика и плавно исчезает с 22-го тика. `StatusTextParticle` управляет движением самостоятельно и живёт 50 тиков.
 - `AbloomConfig` регистрирует CLIENT и SERVER spec; SERVER сейчас пуст. Клиентские настройки управляют масштабом, сдвигами, видимостью, миганием, дистанциями, числами и текстами. Значения по умолчанию: обе текстовые индикации включены, радиус чисел 48, дистанция иконок 64, собственные эффекты скрыты.
 - На стороне сервера для текста используйте `ElementDamageHandler.spawnStatusText(...)` с `Component.translatable(...)`; клиентский `DamageNumbers.getHandler()` доступен после client setup.
-- При изменении пакетов синхронно обновляйте кодек и обработчик. Сохраняйте проверки размеров входящих данных: до 256 эффектов/элементов, для snapshot датапаков — до 2048 ресурсов на группу, 16384 символов JSON на ресурс и ограничения суммарного объёма.
-
-## Известные расхождения документации и особенности кода
-
-Это ориентиры для анализа и проверки изменений, а не указание исправлять всю механику в несвязанной задаче.
-
-1. HTML упоминает 16/20 эффектов и 14 персональных групп атрибутов. В текущих регистрациях 21 игровой эффект, 14 эффектов иконок и 13 персональных элементальных групп. `PRISMATIC_*` из HTML не объявлены.
-2. Утверждение HTML «резонанс не может критовать» верно только для настроек по умолчанию. Есть независимые `RESONANCE_CRIT_CHANCE`/`RESONANCE_CRIT_DMG`; обычные crit-данные оружия на threshold hit не переносятся. В shattered helper крит резонанса уже считается внутри, а event-путь Windswept затем вызывает его ещё раз.
-3. Direct `dealElementDamage(...)` берёт `RESIST_MOD` с атакующего, тогда как event-путь — с цели. Direct-путь не применяет buildup, стадии, Prism conversion и Windswept-ветку; Wetness применяется к сумме base + accumulation, а не только к accumulation. Для custom damage source direct-путь использует `abloom:physical_dmg`. Проверяйте оба пути отдельно при изменении общей формулы.
-4. `can_resonance_accumulation=false` не блокирует обычное добавление очков; флаг проверяется только при применении custom threshold/shattered результата. При достигнутом threshold очки всё равно сбрасываются. `resetAllElementPoints(...)` перебирает только встроенные элементы, хотя attachment может содержать custom.
-5. В object-формате weapon JSON `base_element`, `crit_chance` и `crit_damage` внутри `stages` распознаются как legacy metadata; `resonance_frequency` фактически читается только из корня и вложенное значение игнорируется. Для новых конфигураций задавайте общие поля в корне.
-6. Параметр снарядов `allowOverride` описан как условие приоритета attachment, но реализация `registerProjectile(...)` безусловно добавляет тип в `OVERRIDE_ENTITY_TYPE_SET`. Не полагайтесь на запрет override при `false` без отдельной проверки; attachment незарегистрированного типа сам по себе также не делает его элементальным для getter реестра.
-7. Для custom-атрибутов отсутствие персонального атрибута приводит к нулевому результату до применения глобального бонуса. Custom без зарегистрированного атрибута или подходящего `base_element` может не получить глобальный бонус.
-8. `ElementalWeaponComponent.withElementAndAccum(...)` и `removeElement(...)` игнорируют возвращаемый `CustomData.update(...)`, в отличие от resistance-компонента. При работе с компонентами проверяйте фактическую запись/удаление NBT, а не только вызов helper.
-9. Рендер резонанса находится в `ResonanceDisplayUtil`/`EffectRenderUtil`, damage/status отправляет `handler/ElementDamageDisplay`; `ElementDamageDisplayManager` из HTML отсутствует. Примеры `net.minecraftforge.*`, старые UUID-вызовы модификаторов и присваивание результата общего API переменной `ElementType` требуют адаптации к NeoForge 1.21.1 и `IElementalType`.
-10. У встроенных элементов namespaced damage type принимается как `abloom:<element>_dmg`; для других namespace используйте custom ID/override. Короткий custom alias или unqualified damage ID может разрешиться неоднозначно, поэтому в интеграциях используйте полный namespace.
+- Обновляйте кодек и обработчик пакета вместе. Лимит синхронизации эффектов и шкал — 256 записей. `SyncAbloomDataMessage` допускает до 2048 ресурсов на группу, до 16 384 символов JSON на ресурс и до 1 500 000 байт JSON в UTF-8 суммарно по трём группам. Снимок проверяется до применения данных при reload и при декодировании.
 
 ## Правила дальнейших изменений
 
 - Сохраняйте публичные сигнатуры, registry IDs, ключи NBT, JSON-поля и имена переводов: это API для других модов и существующих датапаков.
 - Перед расширением встроенного enum проверьте все switch, таблицы цветов, эффекты, атрибуты, damage types, теги, модели, переводы, кодеки и UI; для расширений через датапак используйте путь `IElementalType`/`CustomElementRegistry`.
-- Баланс встроенных предметов меняйте в `src/main/resources/data/abloom/`, общую механику — в Java. При изменениях схемы согласуйте parser, registry, client sync, tooltip и `docs/index_dev.html`.
+- Баланс встроенных предметов меняйте в `src/main/resources/data/abloom/`, общую механику — в Java. При изменениях схемы согласуйте parser, registry, client sync, tooltip и обе страницы в `docs/`.
 - Проверяйте null/пустые `ItemStack` и `Optional` на границах API. Используйте `ResourceLocation` с namespace; избегайте неоднозначных коротких custom IDs.
 - В общих/серверных классах сохраняйте проверки стороны. Новые рендеры и обращения к `Minecraft` размещайте в клиентском пути.
-- Сохраняйте очистку кешей при смерти, уходе сущности, logout и reload. Здесь много static/concurrent/weak maps, поэтому жизненный цикл данных является частью механики.
+- Сохраняйте очистку временных данных при смерти, уходе сущности, logout и reload. Клиентская выгрузка сущности не должна очищать состояние встроенного сервера. Постоянные регистрации используют сильные ссылки.
 - При изменениях parser/registry/sync добавляйте или корректируйте JUnit-тесты в `src/test/java`; отдельно проверяйте серверный `/reload`, reconnect и приоритет datapack override над Java-значениями.
-- В `init/` встречаются комментарии MCreator о регенерации, а Gradle source set назван `mcreator`; текущий `build.gradle` не объявляет генератор этих Java-файлов. Работайте с существующими исходниками, учитывая возможную внешнюю регенерацию.
+- В `build.gradle` мод `mcreator` объединяет наборы исходников `main` и `gameTest`. Генератор Java-файлов из `init/` в Gradle не объявлен.

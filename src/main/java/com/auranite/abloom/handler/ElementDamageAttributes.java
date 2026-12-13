@@ -7,8 +7,8 @@ import com.auranite.abloom.registries.ArmorResistanceRegistry;
 import com.auranite.abloom.registries.CustomElementRegistry;
 import com.auranite.abloom.util.ElementResistanceManager;
 import com.auranite.abloom.util.ElementType;
-import com.auranite.abloom.util.ElementalWeaponUtils;
 import com.auranite.abloom.util.IElementalType;
+
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -19,7 +19,9 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Locale;
+import java.util.Map;
 
 /** Attribute lookup and the modifiers shared by event damage and direct elemental damage. */
 final class ElementDamageAttributes {
@@ -31,46 +33,45 @@ final class ElementDamageAttributes {
         return instance != null ? instance.getValue() : 0.0;
     }
 
-    static float getEventResistance(LivingEntity target, LivingEntity attacker, IElementalType type,
-                                    boolean purePrismatic) {
+    static float getResistance(
+            LivingEntity target,
+            LivingEntity attacker,
+            IElementalType type,
+            boolean purePrismatic) {
         if (purePrismatic) return 0.0f;
         float resistance = ElementResistanceManager.getResistance(target, type).getValue();
-        resistance += getElementValue(target, type, "resist_mod", AbloomModAttributes.ALL_RESIST_MOD);
+        resistance +=
+                getElementValue(target, type, "resist_mod", AbloomModAttributes.ALL_RESIST_MOD);
         resistance += getArmorResistance(target, type);
         if (attacker != null) {
-            resistance -= getElementValue(attacker, type, "res_shred", AbloomModAttributes.ALL_RES_SHRED);
+            resistance -=
+                    getElementValue(attacker, type, "res_shred", AbloomModAttributes.ALL_RES_SHRED);
         }
         return clampResistance(resistance);
     }
 
-    static float getDirectResistance(LivingEntity target, LivingEntity attacker, IElementalType type) {
-        float resistance = ElementResistanceManager.getResistance(target, type).getValue();
-        resistance += getArmorResistance(target, type);
-        // The direct API historically reads RESIST_MOD from the attacker, unlike event damage.
-        if (attacker != null) {
-            resistance += getElementValue(attacker, type, "resist_mod", AbloomModAttributes.ALL_RESIST_MOD);
-            resistance -= (float) getElementValue(attacker, type, "res_shred", AbloomModAttributes.ALL_RES_SHRED);
-        }
-        return clampResistance(resistance);
-    }
-
-    static float applyDamageModifiers(LivingEntity target, LivingEntity attacker, IElementalType type,
-                                      float damage, float resistance) {
-        damage = Math.max(0.001f, damage * (1.0f - resistance));
+    static float applyDamageModifiers(
+            LivingEntity target,
+            LivingEntity attacker,
+            IElementalType type,
+            float damage,
+            float resistance) {
+        damage = Math.max(0.0f, damage * (1.0f - resistance));
         double incomingBonus = getValue(target, AbloomModAttributes.INCOMING_DMG);
         if (incomingBonus != 0.0) {
-            damage = Math.max(0.001f, damage * (1.0f + (float) incomingBonus));
+            damage = Math.max(0.0f, damage * (1.0f + (float) incomingBonus));
         }
         if (attacker != null) {
-            double bonus = getElementValue(attacker, type, "dmg_bonus", AbloomModAttributes.DMG_BONUS);
+            double bonus =
+                    getElementValue(attacker, type, "dmg_bonus", AbloomModAttributes.DMG_BONUS);
             if (bonus != 0.0) damage = Math.max(0.0f, damage * (1.0f + (float) bonus));
         }
         return damage;
     }
 
-    static float getResonanceFrequency(LivingEntity attacker) {
+    static float getResonanceFrequency(LivingEntity attacker, float weaponFrequency) {
         if (attacker == null) return 0.0f;
-        return ElementalWeaponUtils.getResonanceFrequency(attacker.getMainHandItem())
+        return weaponFrequency
                 + (float) getValue(attacker, AbloomModAttributes.RESONANCE_FREQUENCY_BONUS);
     }
 
@@ -82,31 +83,35 @@ final class ElementDamageAttributes {
         float total = 0.0f;
         for (ItemStack stack : entity.getArmorSlots()) {
             if (!stack.isEmpty()) {
-                total += ElementalResistanceComponent.getResistance(stack, type)
-                        + ArmorResistanceRegistry.getResistance(stack, type);
+                total +=
+                        ElementalResistanceComponent.getResistance(stack, type)
+                                + ArmorResistanceRegistry.getResistance(stack, type);
             }
         }
         return clampResistance(total);
     }
 
-    private static double getElementValue(LivingEntity entity, IElementalType type, String suffix,
-                                          Holder<Attribute> globalAttribute) {
-        double value = 0.0;
+    // Built-in holders are stable after registration. Custom mappings follow datapack reloads.
+    private static final Map<ElementType, Map<String, Holder<Attribute>>> BUILTIN =
+            new ConcurrentHashMap<>();
+
+    private static double getElementValue(
+            LivingEntity entity, IElementalType type, String suffix, Holder<Attribute> globalAttribute) {
+        double global = getValue(entity, globalAttribute);
         if (type.isCustom()) {
-            ResourceLocation attributeId = getCustomAttributeId(type, suffix);
-            if (attributeId == null) return 0.0;
-            var holder = BuiltInRegistries.ATTRIBUTE.getHolder(attributeId);
-            // Preserve the custom-element API's fallback when its personal attribute is absent.
-            if (holder.isEmpty()) return 0.0;
-            value = getValue(entity, holder.get());
-        } else if (type != ElementType.PRISMATIC) {
-            String elementName = type.damageTypeId().replace("_dmg", "");
-            ResourceLocation attributeId = ResourceLocation.fromNamespaceAndPath(
-                    AbloomMod.MODID, elementName + "_" + suffix);
-            value = getValue(entity, BuiltInRegistries.ATTRIBUTE.getHolderOrThrow(
-                    ResourceKey.create(Registries.ATTRIBUTE, attributeId)));
+            ResourceLocation id = getCustomAttributeId(type, suffix);
+            if (id == null) return global;
+            var holder = BuiltInRegistries.ATTRIBUTE.getHolder(id);
+            return holder.isPresent() ? global + getValue(entity, holder.get()) : global;
         }
-        return value + getValue(entity, globalAttribute);
+        if (!(type instanceof ElementType builtin) || builtin == ElementType.PRISMATIC) return global;
+        var attributes = BUILTIN.computeIfAbsent(builtin, key -> new ConcurrentHashMap<>());
+        Holder<Attribute> holder = attributes.computeIfAbsent(suffix, name -> {
+            var id = ResourceLocation.fromNamespaceAndPath(AbloomMod.MODID,
+                    builtin.damageTypeId().replace("_dmg", "") + "_" + name);
+            return BuiltInRegistries.ATTRIBUTE.getHolderOrThrow(ResourceKey.create(Registries.ATTRIBUTE, id));
+        });
+        return global + getValue(entity, holder);
     }
 
     private static ResourceLocation getCustomAttributeId(IElementalType type, String suffix) {

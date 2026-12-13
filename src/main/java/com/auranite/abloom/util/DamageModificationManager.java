@@ -1,6 +1,7 @@
 package com.auranite.abloom.util;
 
 import com.auranite.abloom.AbloomMod;
+
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 
@@ -9,8 +10,8 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Manages damage modification callbacks from other mods.
- * Allows other mods to register damage modification handlers with specific priorities.
+ * Manages damage modification callbacks from other mods. Allows other mods to register damage
+ * modification handlers with specific priorities.
  */
 public class DamageModificationManager {
 
@@ -19,27 +20,28 @@ public class DamageModificationManager {
     private DamageModificationManager() {}
 
     /**
-     * Damage modifier callback interface.
-     * Mods can register their damage modification logic through this interface.
+     * Damage modifier callback interface. Mods can register their damage modification logic through
+     * this interface.
      */
     @FunctionalInterface
     public interface DamageModifier {
         /**
          * Called when damage is being processed.
+         *
          * @param target the entity taking damage
          * @param source the damage source
          * @param baseDamage the original damage before any modifications
          * @param currentDamage the current damage (may have been modified by other mods)
          * @return the modified damage
          */
-        float modifyDamage(LivingEntity target, DamageSource source, float baseDamage, float currentDamage);
+        float modifyDamage(
+                LivingEntity target, DamageSource source, float baseDamage, float currentDamage);
     }
 
     /**
-     * Registers a damage modifier with the specified priority.
-     * Higher priority modifiers are called first.
-     * When priorities are equal, modifiers are called in registration order (FIFO).
-     * After registration, all registered modifiers are sorted by priority (descending).
+     * Registers a damage modifier with the specified priority. Higher priority modifiers are called
+     * first. When priorities are equal, modifiers are called in registration order (FIFO). After
+     * registration, all registered modifiers are sorted by priority (descending).
      *
      * @param modifier the damage modifier callback
      * @param priority the priority (higher = called first)
@@ -58,21 +60,22 @@ public class DamageModificationManager {
     }
 
     /**
-     * Processes damage through registered modifiers with priority > 0 (before Abloom).
-     * Modifiers are called in priority order (highest first).
+     * Processes damage through registered modifiers with priority > 0 (before Abloom). Modifiers
+     * are called in priority order (highest first).
      *
      * @param target the entity taking damage
      * @param source the damage source
      * @param baseDamage the original damage
      * @return the damage after high-priority modifications
      */
-    public static float processHighPriorityDamage(LivingEntity target, DamageSource source, float baseDamage) {
+    public static float processHighPriorityDamage(
+            LivingEntity target, DamageSource source, float baseDamage) {
         return processHighPriorityDamage(target, source, baseDamage, baseDamage);
     }
 
     /** Processes high-priority callbacks while preserving prior event modifications. */
-    public static float processHighPriorityDamage(LivingEntity target, DamageSource source,
-            float baseDamage, float currentDamage) {
+    public static float processHighPriorityDamage(
+            LivingEntity target, DamageSource source, float baseDamage, float currentDamage) {
 
         for (DamageModifierWrapper wrapper : MODIFIERS) {
             // Only process modifiers with priority > 0 (before Abloom)
@@ -89,23 +92,25 @@ public class DamageModificationManager {
     }
 
     /**
-     * Processes damage through registered modifiers with priority <= 0 (after Abloom).
-     * Modifiers are called in priority order (highest first).
+     * Processes damage through registered modifiers with priority <= 0 (after Abloom). Modifiers
+     * are called in priority order (highest first).
      *
      * @param target the entity taking damage
      * @param source the damage source
      * @param currentDamage the damage after Abloom's processing
      * @return the damage after low-priority modifications
      */
-    public static float processLowPriorityDamage(LivingEntity target, DamageSource source, float currentDamage) {
+    public static float processLowPriorityDamage(
+            LivingEntity target, DamageSource source, float currentDamage) {
         return processLowPriorityDamage(target, source, currentDamage, currentDamage);
     }
 
     /**
-     * Processes low-priority callbacks with the original input and the current result kept separate.
+     * Processes low-priority callbacks with the original input and the current result kept
+     * separate.
      */
-    public static float processLowPriorityDamage(LivingEntity target, DamageSource source,
-            float baseDamage, float currentDamage) {
+    public static float processLowPriorityDamage(
+            LivingEntity target, DamageSource source, float baseDamage, float currentDamage) {
         float finalDamage = currentDamage;
 
         for (DamageModifierWrapper wrapper : MODIFIERS) {
@@ -124,15 +129,14 @@ public class DamageModificationManager {
 
     /**
      * Gets the number of registered modifiers.
+     *
      * @return number of registered modifiers
      */
     public static int getRegisteredModifierCount() {
         return MODIFIERS.size();
     }
 
-    /**
-     * Clears all registered modifiers.
-     */
+    /** Clears all registered modifiers. */
     public static void clearAllModifiers() {
         MODIFIERS.clear();
     }
@@ -146,7 +150,8 @@ public class DamageModificationManager {
             this.priority = priority;
         }
 
-        float modifyDamage(LivingEntity target, DamageSource source, float baseDamage, float currentDamage) {
+        float modifyDamage(
+                LivingEntity target, DamageSource source, float baseDamage, float currentDamage) {
             return modifier.modifyDamage(target, source, baseDamage, currentDamage);
         }
     }

@@ -1,15 +1,16 @@
 package com.auranite.abloom.util;
 
-import net.minecraft.resources.ResourceLocation;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-
-import java.util.Optional;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import net.minecraft.resources.ResourceLocation;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.Optional;
 
 class ElementTypeTest {
     @AfterEach
@@ -20,13 +21,17 @@ class ElementTypeTest {
     @Test
     void resolvesBuiltInTypesAndVanillaDamageIds() {
         assertEquals(Optional.of(ElementType.FIRE), IElementalType.byName("FIRE"));
-        assertEquals(Optional.of(ElementType.FIRE), IElementalType.byDamageTypeId("abloom:fire_dmg"));
+        assertEquals(
+                Optional.of(ElementType.FIRE), IElementalType.byDamageTypeId("abloom:fire_dmg"));
         assertEquals(Optional.of(ElementType.FIRE), IElementalType.byDamageTypeId("fire_dmg"));
         assertTrue(IElementalType.byName("not_an_element").isEmpty());
 
-        assertEquals(ElementType.ELECTRIC, ElementType.fromVanillaDamageType("minecraft:lightningBolt"));
+        assertEquals(
+                ElementType.ELECTRIC, ElementType.fromVanillaDamageType("minecraft:lightningBolt"));
         assertEquals(ElementType.FIRE, ElementType.fromVanillaDamageType("minecraft:lava"));
-        assertEquals(ElementType.PHYSICAL, ElementType.fromVanillaDamageType("minecraft:unknown_damage"));
+        assertEquals(
+                ElementType.PHYSICAL,
+                ElementType.fromVanillaDamageType("minecraft:unknown_damage"));
     }
 
     @Test
@@ -45,7 +50,8 @@ class ElementTypeTest {
         assertEquals(1, ElementType.getCustomTypeCount());
         assertTrue(IElementalType.byName("VOID_TEAR").isPresent());
 
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+        org.junit.jupiter.api.Assertions.assertThrows(
+                IllegalArgumentException.class,
                 () -> ElementType.registerCustomElementType("void_tear", "yourmod:other_dmg"));
     }
 }

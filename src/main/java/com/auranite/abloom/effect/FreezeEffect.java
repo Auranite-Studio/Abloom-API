@@ -1,9 +1,9 @@
 package com.auranite.abloom.effect;
 
 import com.auranite.abloom.handler.ElementDamageHandler;
-import com.auranite.abloom.util.ElementType;
 import com.auranite.abloom.init.AbloomModEffects;
-import net.minecraft.world.damagesource.DamageSource;
+import com.auranite.abloom.util.ElementType;
+
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -43,7 +43,8 @@ public class FreezeEffect extends MobEffect {
             if (remainingDuration % 20 == 0) {
                 float damage = 3.0f;
                 entity.setDeltaMovement(entity.getDeltaMovement().multiply(0.85, 1.0, 0.85));
-                ElementDamageHandler.dealElementDamage(entity, ElementType.ICE, damage, 0,null, true);
+                ElementDamageHandler.dealElementDamage(
+                        entity, ElementType.ICE, damage, 0, null, true);
             }
         }
 

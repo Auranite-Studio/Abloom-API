@@ -8,6 +8,7 @@ import com.auranite.abloom.registries.ElementalWeaponRegistry;
 import com.auranite.abloom.util.ElementType;
 import com.auranite.abloom.util.ElementalWeaponUtils;
 import com.auranite.abloom.util.IElementalType;
+
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -22,13 +23,16 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Resolves source, item and enchantment elements without advancing weapon stages. */
 final class ElementTypeResolver {
-    static final Map<ResourceLocation, IElementalType> ENCHANTMENT_ELEMENT_MAP = new ConcurrentHashMap<>();
+    static final Map<ResourceLocation, IElementalType> ENCHANTMENT_ELEMENT_MAP =
+            new ConcurrentHashMap<>();
 
     private ElementTypeResolver() {}
 
     static void initEnchantmentElementMapping() {
-        ENCHANTMENT_ELEMENT_MAP.put(ResourceLocation.withDefaultNamespace("fire_aspect"), ElementType.FIRE);
-        ENCHANTMENT_ELEMENT_MAP.put(ResourceLocation.withDefaultNamespace("flame"), ElementType.FIRE);
+        ENCHANTMENT_ELEMENT_MAP.put(
+                ResourceLocation.withDefaultNamespace("fire_aspect"), ElementType.FIRE);
+        ENCHANTMENT_ELEMENT_MAP.put(
+                ResourceLocation.withDefaultNamespace("flame"), ElementType.FIRE);
     }
 
     static IElementalType getEffectiveElementType(ItemStack stack) {
@@ -46,12 +50,17 @@ final class ElementTypeResolver {
     static IElementalType getOverrideFromStack(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return null;
         for (var entry : stack.getEnchantments().entrySet()) {
-            ResourceLocation enchantmentId = entry.getKey().unwrapKey().map(ResourceKey::location).orElse(null);
+            ResourceLocation enchantmentId =
+                    entry.getKey().unwrapKey().map(ResourceKey::location).orElse(null);
             if (enchantmentId != null) {
                 IElementalType type = ENCHANTMENT_ELEMENT_MAP.get(enchantmentId);
                 if (type != null) {
-                    AbloomMod.LOGGER.debug("Enchantment override: {} (level {}) on {} -> {}",
-                            enchantmentId, entry.getIntValue(), stack.getHoverName(), type);
+                    AbloomMod.LOGGER.debug(
+                            "Enchantment override: {} (level {}) on {} -> {}",
+                            enchantmentId,
+                            entry.getIntValue(),
+                            stack.getHoverName(),
+                            type);
                     return type;
                 }
             }
@@ -59,16 +68,43 @@ final class ElementTypeResolver {
         return null;
     }
 
-    static IElementalType getElementTypeFromSource(DamageSource source) {
+    static IElementalType getElementTypeFromItem(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return null;
+        return ElementalWeaponComponent.getElement(stack)
+                .orElseGet(() -> ElementalWeaponRegistry.getRegisteredElementType(stack));
+    }
+
+    private static final ElementalWeaponRegistry.WeaponData NO_WEAPON =
+            new ElementalWeaponRegistry.WeaponData(null, 0, 0, 0, 0);
+
+    static ElementalWeaponRegistry.WeaponData weaponStats(LivingEntity attacker) {
+        ItemStack stack = attacker == null ? ItemStack.EMPTY : attacker.getMainHandItem();
+        if (stack.isEmpty()) return NO_WEAPON;
+        var component = ElementalWeaponComponent.snapshot(stack);
+        var registered = ElementalWeaponRegistry.getWeaponData(stack);
+        if (registered == null) registered = NO_WEAPON;
+        boolean hasElement = component.element() != null;
+        return new ElementalWeaponRegistry.WeaponData(
+                hasElement ? component.element() : registered.type(),
+                hasElement ? component.accumulation() : registered.accumulationMultiplier(),
+                component.chance() + registered.critChance(),
+                component.bonus() + registered.critDamage(),
+                component.frequency() + registered.resonanceFrequency());
+    }
+
+    static IElementalType getElementTypeFromSource(DamageSource source, ElementalWeaponRegistry.WeaponData stats) {
         Entity directEntity = source.getDirectEntity();
         if (directEntity != null) {
-            Optional<IElementalType> projectileType = ElementalProjectileRegistry.getElementForEntity(directEntity);
+            Optional<IElementalType> projectileType =
+                    ElementalProjectileRegistry.getElementForEntity(directEntity);
             if (projectileType.isPresent()) return projectileType.get();
         }
 
-        Optional<ResourceLocation> damageTypeId = source.typeHolder().unwrapKey().map(ResourceKey::location);
+        Optional<ResourceLocation> damageTypeId =
+                source.typeHolder().unwrapKey().map(ResourceKey::location);
         if (damageTypeId.isPresent()) {
-            Optional<IElementalType> customOverride = CustomElementRegistry.getElementForDamageType(damageTypeId.get());
+            Optional<IElementalType> customOverride =
+                    CustomElementRegistry.getElementForDamageType(damageTypeId.get());
             if (customOverride.isPresent()) return customOverride.get();
         }
 
@@ -81,7 +117,7 @@ final class ElementTypeResolver {
                 var stages = ElementalWeaponRegistry.getStages(weaponId);
                 if (!stages.isEmpty()) return stages.get(0).element();
             }
-            IElementalType weaponType = getElementTypeFromItem(weapon);
+            IElementalType weaponType = stats.type();
             if (weaponType != null) return weaponType;
         }
 
@@ -92,28 +128,20 @@ final class ElementTypeResolver {
         return ElementType.fromVanillaDamageType(messageId);
     }
 
-    static IElementalType getElementTypeFromItem(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return null;
-        Optional<? extends IElementalType> componentType = ElementalWeaponComponent.getElement(stack);
-        return componentType.isPresent() ? componentType.get() : ElementalWeaponRegistry.getRegisteredElementType(stack);
-    }
-
-    static float getAccumulation(DamageSource source, ElementalWeaponRegistry.StageData stage) {
-        float accumulation = 0.0f;
+    static float getAccumulation(DamageSource source, ElementalWeaponRegistry.StageData stage,
+            ElementalWeaponRegistry.WeaponData stats) {
         if (source.getDirectEntity() != null) {
-            accumulation = ElementalProjectileRegistry.getAccumulationMultiplierForEntity(source.getDirectEntity())
-                    .orElse(0.0f);
+            float projectile = ElementalProjectileRegistry.getAccumulationMultiplierForEntity(
+                    source.getDirectEntity()).orElse(0.0f);
+            if (projectile != 0) return projectile;
         }
-        if (accumulation == 0.0f && source.getEntity() instanceof LivingEntity attacker) {
-            ItemStack weapon = attacker.getMainHandItem();
-            if (stage != null) {
-                accumulation = stage.accumulation();
-            } else if (ElementalWeaponComponent.hasElement(weapon)) {
-                accumulation = ElementalWeaponComponent.getAccumMultiplier(weapon);
-            } else if (ElementalWeaponRegistry.getWeaponData(weapon) != null) {
-                accumulation = ElementalWeaponRegistry.getAccumulationMultiplier(weapon);
+        if (stage != null) return stage.accumulation();
+        if (source.getEntity() instanceof LivingEntity attacker) {
+            var id = BuiltInRegistries.ITEM.getKey(attacker.getMainHandItem().getItem());
+            if (ElementalWeaponRegistry.hasStages(id)) {
+                return ElementalWeaponRegistry.getTotalAccumulationMultiplier(id);
             }
         }
-        return accumulation;
+        return stats.accumulationMultiplier();
     }
 }

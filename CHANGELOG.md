@@ -1,4 +1,17 @@
-**Latest changes:**
+**1.0 BETA 41**
+
+* Slowed down damage numbers and smoothed out their movement and fade. Overlapping numbers are now easier to read.
+* Fixed Windswept triggering two resonance critical rolls on a single hit.
+* Fixed direct elemental damage using the attacker's resistance instead of the target's. Direct hits now apply buildup and resonance effects only when the target takes damage.
+* Fixed zero damage becoming positive after damage modifiers were applied.
+* Fixed Prism retaining its stored element after the effect ended.
+* Fixed custom elements gaining resonance when `can_resonance_accumulation` was disabled. Resetting all resonance now clears custom elements and their timers too.
+* Fixed global damage and resistance modifiers being ignored for custom elements without matching attributes. Direct hits now use the custom damage type when registered.
+* Fixed elemental weapon properties failing to save or clear on individual item stacks.
+* Fixed `bypassKnockback` for direct damage and `allowOverride` for projectile registrations.
+* Added server-side GameTests for combat mechanics and datapack reloads. Updated the English and Russian documentation.
+
+**Earlier changes**
 
 * Added attack stages for vanilla swords, axes, and the mace, configurable damage per stage, and stage details in tooltips. Rebalanced the trident.
 * Disabled vanilla critical hits while falling. Added separate resonance critical chance and damage attributes.

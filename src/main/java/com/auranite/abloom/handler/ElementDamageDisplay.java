@@ -6,6 +6,7 @@ import com.auranite.abloom.network.SpawnStatusTextPacket;
 import com.auranite.abloom.registries.CustomElementRegistry;
 import com.auranite.abloom.util.ElementType;
 import com.auranite.abloom.util.IElementalType;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -14,17 +15,27 @@ import net.neoforged.neoforge.network.PacketDistributor;
 final class ElementDamageDisplay {
     private ElementDamageDisplay() {}
 
-    static void showDamage(LivingEntity entity, CritResult result, IElementalType type, float resistance) {
+    static void showDamage(
+            LivingEntity entity, CritResult result, IElementalType type, float resistance) {
         if (entity.level().isClientSide) return;
 
-        PacketDistributor.sendToPlayersTrackingEntity(entity, new SpawnDamageNumberPacket(
-                entity.getId(), result.damage(), type, getDamageColor(type), result.isCrit(),
-                entity.hasEffect(AbloomModEffects.BREAK), result.isMultiCrit(), resistance * 100.0f));
+        PacketDistributor.sendToPlayersTrackingEntity(
+                entity,
+                new SpawnDamageNumberPacket(
+                        entity.getId(),
+                        result.damage(),
+                        type,
+                        getDamageColor(type),
+                        result.isCrit(),
+                        entity.hasEffect(AbloomModEffects.BREAK),
+                        result.isMultiCrit(),
+                        resistance * 100.0f));
     }
 
     static void spawnStatusText(LivingEntity entity, Component text, int color) {
         if (entity.level().isClientSide) return;
-        PacketDistributor.sendToPlayersTrackingEntity(entity, new SpawnStatusTextPacket(entity.getId(), text, color));
+        PacketDistributor.sendToPlayersTrackingEntity(
+                entity, new SpawnStatusTextPacket(entity.getId(), text, color));
     }
 
     static int getDamageColor(IElementalType type) {
@@ -47,5 +58,4 @@ final class ElementDamageDisplay {
             case PRISMATIC -> -1;
         };
     }
-
 }

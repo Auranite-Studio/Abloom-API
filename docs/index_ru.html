@@ -209,7 +209,7 @@
         <a href="#commands">Полезные команды</a>
         <p class="nav-label">Разработчику</p>
         <a href="#java-api">Java API</a>
-        <a href="#limitations">Особенности beta.40</a>
+        <a href="#limitations">Особенности beta.41</a>
         <a href="#faq">Решение проблем</a>
       </nav>
       <div class="sidebar-tools">
@@ -220,7 +220,7 @@
 
     <main id="main">
       <header class="hero" id="overview">
-        <div class="eyebrow">Документация · beta.40</div>
+        <div class="eyebrow">Документация · beta.41</div>
         <h1>Элементальный урон<span>и резонанс</span></h1>
         <p class="lead">Abloom API добавляет элементальный урон, накопление резонанса, эффекты и сопротивления существ. Это основа для боевых сборок и других модов: свойства оружия и брони можно менять датапаками, а интеграции писать на Java.</p>
         <div class="badges" aria-label="Совместимость">
@@ -234,7 +234,7 @@
           <a class="button" href="#datapacks">Настроить сборку</a>
           <a class="button" href="#java-api">Подключить API</a>
         </div>
-        <span class="version">Описана версия 1.0.0-beta.40+1.21.1-neoforge. Значения ниже относятся к стандартным данным мода; датапаки и интеграции могут их менять.</span>
+        <span class="version">Описана версия 1.0.0-beta.41+1.21.1-neoforge. Значения ниже относятся к стандартным данным мода; датапаки и интеграции могут их менять.</span>
       </header>
 
       <section id="installation" aria-labelledby="installation-title">
@@ -391,7 +391,7 @@
         <h3>Стадии атаки</h3>
         <p>Оружие поддерживает до <strong>шести стадий</strong>. У каждой свои элемент, очки накопления и доля урона. Например, <code>damage_multiplier: 0.2</code> означает 20% входного урона, а <code>1.0</code> — 100%.</p>
         <ul>
-          <li>Последовательность ведётся отдельно для пары <strong>атакующий–цель</strong>. На другой цели начинается её собственная серия.</li>
+          <li>Последовательность ведётся отдельно для пары <strong>атакующий–цель</strong>. Смена многостадийного предмета сохраняет прогресс на той же цели. У другой цели своя серия.</li>
           <li>Без длинной паузы стадии идут по кругу: 1 → 2 → … → 1.</li>
           <li>Задержка сброса: <code>(1 / скорость атаки + 1.5) × 20</code> тиков. При скорости 1.6 это примерно 42 тика.</li>
           <li>После истечения задержки текущая реализация использует первую стадию на возобновившемся ударе и на следующем; затем серия продолжается.</li>
@@ -668,7 +668,7 @@ D = текущий урон × доля урона стадии × (1 - R)
               <tr><th scope="row"><code>color</code></th><td>Строка <code>"0xRRGGBB"</code> или десятичное число. По умолчанию белый.</td></tr>
               <tr><th scope="row"><code>base_element</code></th><td>Направляет поиск атрибутов на базовый элемент. Сам по себе не копирует эффект резонанса.</td></tr>
               <tr><th scope="row"><code>resonance_dmg_multiplier</code></th><td>Явный множитель взрыва резонанса. Без него берётся множитель встроенного base element, иначе 1.0.</td></tr>
-              <tr><th scope="row"><code>can_resonance_accumulation</code></th><td>По умолчанию true. В beta.40 значение false блокирует эффект и усиление custom-взрыва резонанса, но общие ветки могут продолжать добавлять очки.</td></tr>
+              <tr><th scope="row"><code>can_resonance_accumulation</code></th><td>По умолчанию true. Значение false отключает набор очков, обычный и расколотый взрывы резонанса этого элемента.</td></tr>
               <tr><th scope="row"><code>resonance_effect</code></th><td>Необязательный эффект. Если указан, обязательны существующий ID, <code>config.duration &gt; 0</code> и <code>config.amplifier &gt;= 0</code>. Длительность в тиках, amplifier 0 означает первый уровень.</td></tr>
               <tr><th scope="row"><code>resonance_display_effect</code></th><td>ID уже зарегистрированного эффекта для иконки. Затем проверяются <code>&lt;namespace&gt;:&lt;path&gt;_resonance</code>, эффект резонанса и цветной квадрат.</td></tr>
               <tr><th scope="row"><code>override_damage_types</code></th><td>Необязательный массив существующих ID типов урона, которые нужно сопоставить элементу, например <code>["minecraft:magic"]</code>.</td></tr>
@@ -745,7 +745,7 @@ D = текущий урон × доля урона стадии × (1 - R)
         <div class="code-block">
           <div class="code-header"><span>build.gradle · локальный JAR в папке libs вашего мода</span></div>
           <pre><code class="language-groovy">dependencies {
-    implementation files("libs/Abloom-API-1.0.0-beta.40+1.21.1-neoforge.jar")
+    implementation files("libs/Abloom-API-1.0.0-beta.41+1.21.1-neoforge.jar")
 }</code></pre>
         </div>
         <div class="code-block">
@@ -753,7 +753,7 @@ D = текущий урон × доля урона стадии × (1 - R)
           <pre><code class="language-toml">[[dependencies.yourmod]]
 modId="abloom"
 type="required"
-versionRange="[1.0.0-beta.40+1.21.1-neoforge]"
+versionRange="[1.0.0-beta.41+1.21.1-neoforge]"
 ordering="AFTER"
 side="BOTH"</code></pre>
         </div>
@@ -843,27 +843,28 @@ DamageModificationManager.registerModifier(
 
       <section id="limitations" aria-labelledby="limitations-title">
         <div class="eyebrow">15 · Совместимость</div>
-        <h2 id="limitations-title">Особенности beta.40 для интеграций</h2>
+        <h2 id="limitations-title">Особенности beta.41 для интеграций</h2>
         <p>Эти детали важны при переносе чужих примеров или сравнении двух способов нанесения урона. Они описывают текущую реализацию.</p>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Различия путей обработки урона">
           <table>
             <thead><tr><th scope="col">Поведение</th><th scope="col">Обычная атака / событие</th><th scope="col"><code>dealElementDamage</code></th></tr></thead>
             <tbody>
-              <tr><th scope="row">Атрибуты RESIST_MOD</th><td>Берутся с цели.</td><td>Берутся с атакующего, если он есть.</td></tr>
+              <tr><th scope="row">Атрибуты RESIST_MOD</th><td>Берутся с цели.</td><td>Берутся с цели, в том числе при периодическом уроне без атакующего.</td></tr>
               <tr><th scope="row">Стадии, Prism, Windswept</th><td>Участвуют в обработке.</td><td>Эти ветки не выполняются.</td></tr>
               <tr><th scope="row">Усиление накопления атакующего</th><td>Применяется.</td><td>Не применяется.</td></tr>
               <tr><th scope="row">Влажность</th><td>Умножает накопление оружия/снаряда.</td><td>Умножает сумму базовых и переданных очков.</td></tr>
-              <tr><th scope="row">Custom DamageSource</th><td>Определяется по входящему источнику и overrides.</td><td>Для вызова <code>hurt</code> используется <code>abloom:physical_dmg</code>, хотя элементальный расчёт сделан выбранным custom-типом.</td></tr>
+              <tr><th scope="row">Custom DamageSource</th><td>Определяется по входящему источнику и overrides.</td><td>Используется зарегистрированный тип урона элемента. При его отсутствии используется <code>abloom:physical_dmg</code>.</td></tr>
             </tbody>
           </table>
         </div>
         <ul>
           <li><code>setThreshold(...)</code> бросает <code>UnsupportedOperationException</code>: порог 100 — константа, изменить его конфигом нельзя.</li>
-          <li><code>resetAllElementPoints(...)</code> сбрасывает только встроенные элементы. Custom-элементы сбрасывайте отдельно через <code>resetElementPoints</code>.</li>
-          <li>У shattered resonance резонансный крит рассчитывается внутри helper и повторно в event-пути. Учитывайте это при настройке ненулевых резонансных критов.</li>
-          <li>Аргумент <code>allowOverride=false</code> у регистрации снарядов сейчас не исключает тип из набора допускающих override. Проверяйте фактическое поведение интеграции.</li>
-          <li>В <code>ElementalWeaponComponent.withElementAndAccum</code> и <code>removeElement</code> не используется результат <code>CustomData.update</code>. Для изменения конкретного стека проверяйте запись данных; надёжный прямой путь — <code>CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -&gt; { ... })</code> с теми же ключами.</li>
-          <li>Custom-элемент без зарегистрированного персонального атрибута или подходящего <code>base_element</code> может не получить глобальные элементальные бонусы. JSON сам не регистрирует Minecraft-атрибуты; персональных групп для <code>PRISMATIC</code> нет.</li>
+          <li><code>resetAllElementPoints(...)</code> сбрасывает все элементы и их таймеры. Конверсия сохраняется до завершения Призмы.</li>
+          <li>Расколотый взрыв резонанса проверяет резонансный крит один раз за удар.</li>
+          <li>При <code>allowOverride=false</code> данные снаряда не переопределяют зарегистрированный элемент. При повторной регистрации действует последнее значение флага.</li>
+          <li><code>ElementalWeaponComponent.withElementAndAccum</code> и <code>removeElement</code> сохраняют посторонние поля предмета.</li>
+          <li>Глобальные бонусы применяются даже без персонального атрибута элемента. Чистая Призма по-прежнему игнорирует сопротивление.</li>
+          <li>При отклонении прямого урона методом <code>hurt</code> очки, эффекты и индикаторы не меняются. Параметр <code>bypassKnockback</code> сохраняет движение цели.</li>
         </ul>
         <details>
           <summary>Справочник атрибутов Abloom</summary>
@@ -924,7 +925,7 @@ DamageModificationManager.registerModifier(
       </section>
 
       <footer>
-        <p><strong>Abloom API</strong> · Auranite Studio · GPLv3<br>Руководство для 1.0.0-beta.40+1.21.1-neoforge. Описание сверено с исходниками обработчиков, реестров, загрузчиков JSON и клиентского конфига.</p>
+        <p><strong>Abloom API</strong> · Auranite Studio · GPLv3<br>Руководство для 1.0.0-beta.41+1.21.1-neoforge. Описание сверено с исходниками обработчиков, реестров, загрузчиков JSON и клиентского конфига.</p>
         <a href="#overview">К началу страницы ↑</a>
         <a href="https://github.com/Auranite-Studio/Abloom-API">Исходный код проекта</a>
         <p>Страница работает локально и не требует внешних библиотек или подключения к интернету. Содержание доступно без JavaScript.</p>

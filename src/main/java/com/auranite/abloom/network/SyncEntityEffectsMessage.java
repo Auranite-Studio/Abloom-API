@@ -1,7 +1,5 @@
 package com.auranite.abloom.network;
 
-import java.util.ArrayList;
-import java.util.List;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
@@ -22,14 +20,21 @@ import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @EventBusSubscriber(modid = "abloom")
-public record SyncEntityEffectsMessage(int entityId, List<MobEffectInstance> effects) implements CustomPacketPayload {
+public record SyncEntityEffectsMessage(int entityId, List<MobEffectInstance> effects)
+        implements CustomPacketPayload {
     private static final int MAX_SYNCED_EFFECTS = 256;
 
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("abloom", "sync_entity_effects");
-    public static final StreamCodec<FriendlyByteBuf, SyncEntityEffectsMessage> STREAM_CODEC = StreamCodec.ofMember(SyncEntityEffectsMessage::encode, SyncEntityEffectsMessage::new);
+    public static final ResourceLocation ID =
+            ResourceLocation.fromNamespaceAndPath("abloom", "sync_entity_effects");
+    public static final StreamCodec<FriendlyByteBuf, SyncEntityEffectsMessage> STREAM_CODEC =
+            StreamCodec.ofMember(SyncEntityEffectsMessage::encode, SyncEntityEffectsMessage::new);
     public static final CustomPacketPayload.Type<SyncEntityEffectsMessage> TYPE;
 
     public SyncEntityEffectsMessage(FriendlyByteBuf buf) {
@@ -43,7 +48,6 @@ public record SyncEntityEffectsMessage(int entityId, List<MobEffectInstance> eff
         for (MobEffectInstance effect : this.effects) {
             writeEffectInstance(buf, effect);
         }
-
     }
 
     private static List<MobEffectInstance> readEffects(FriendlyByteBuf buf) {
@@ -80,9 +84,10 @@ public record SyncEntityEffectsMessage(int entityId, List<MobEffectInstance> eff
 
     private static void writeEffectInstance(FriendlyByteBuf buf, MobEffectInstance effect) {
         Holder<MobEffect> holder = effect.getEffect();
-        ResourceLocation effectId = holder.unwrapKey()
-                .map(key -> key.location())
-                .orElseThrow(() -> new IllegalArgumentException("Unknown MobEffect"));
+        ResourceLocation effectId =
+                holder.unwrapKey()
+                        .map(key -> key.location())
+                        .orElseThrow(() -> new IllegalArgumentException("Unknown MobEffect"));
         buf.writeResourceLocation(effectId);
         buf.writeInt(effect.getDuration());
         buf.writeInt(effect.getAmplifier());
@@ -99,27 +104,30 @@ public record SyncEntityEffectsMessage(int entityId, List<MobEffectInstance> eff
     }
 
     public void handle(IPayloadContext ctx) {
-        ctx.enqueueWork(() -> {
-            Player player = ctx.player();
-            if (player != null) {
-                Level level = player.level();
-                Entity entity = level.getEntity(this.entityId);
-                if (entity instanceof LivingEntity) {
-                    LivingEntity livingEntity = (LivingEntity) entity;
-                    if (this.effects.isEmpty()) {
-                        ClientEntityEffectsStorage.removeEntityEffects(this.entityId);
-                    } else {
-                        ClientEntityEffectsStorage.updateEntityEffects(this.entityId, this.effects);
+        ctx.enqueueWork(
+                () -> {
+                    Player player = ctx.player();
+                    if (player != null) {
+                        Level level = player.level();
+                        Entity entity = level.getEntity(this.entityId);
+                        if (entity instanceof LivingEntity) {
+                            LivingEntity livingEntity = (LivingEntity) entity;
+                            if (this.effects.isEmpty()) {
+                                ClientEntityEffectsStorage.removeEntityEffects(this.entityId);
+                            } else {
+                                ClientEntityEffectsStorage.updateEntityEffects(
+                                        this.entityId, this.effects);
+                            }
+                        }
                     }
-                }
-            }
-
-        });
+                });
     }
 
     @SubscribeEvent
     public static void onPlayerStartTracking(PlayerEvent.StartTracking event) {
-        if (!event.getEntity().level().isClientSide() && event.getTarget() instanceof LivingEntity && event.getEntity() instanceof ServerPlayer) {
+        if (!event.getEntity().level().isClientSide()
+                && event.getTarget() instanceof LivingEntity
+                && event.getEntity() instanceof ServerPlayer) {
             ServerPlayer player = (ServerPlayer) event.getEntity();
             LivingEntity targetEntity = (LivingEntity) event.getTarget();
             ArrayList<MobEffectInstance> effects = new ArrayList<>(targetEntity.getActiveEffects());
@@ -127,9 +135,9 @@ public record SyncEntityEffectsMessage(int entityId, List<MobEffectInstance> eff
                 return;
             }
 
-            PacketDistributor.sendToPlayer(player, new SyncEntityEffectsMessage(targetEntity.getId(), effects));
+            PacketDistributor.sendToPlayer(
+                    player, new SyncEntityEffectsMessage(targetEntity.getId(), effects));
         }
-
     }
 
     @SubscribeEvent
@@ -137,14 +145,26 @@ public record SyncEntityEffectsMessage(int entityId, List<MobEffectInstance> eff
         LivingEntity entity = event.getEntity();
         if (!entity.level().isClientSide && entity.level() instanceof ServerLevel) {
             List<MobEffectInstance> currentEffects = new ArrayList<>(entity.getActiveEffects());
-            boolean effectExists = currentEffects.stream().anyMatch((effect) -> effect.getEffect().equals(((MobEffectInstance) java.util.Objects.requireNonNull(event.getEffectInstance())).getEffect()));
+            boolean effectExists =
+                    currentEffects.stream()
+                            .anyMatch(
+                                    (effect) ->
+                                            effect.getEffect()
+                                                    .equals(
+                                                            ((MobEffectInstance)
+                                                                            java.util.Objects
+                                                                                    .requireNonNull(
+                                                                                            event
+                                                                                                    .getEffectInstance()))
+                                                                    .getEffect()));
             if (!effectExists) {
                 currentEffects.add(event.getEffectInstance());
             }
 
-            PacketDistributor.sendToPlayersTrackingEntityAndSelf(entity, new SyncEntityEffectsMessage(entity.getId(), new ArrayList<>(currentEffects)));
+            PacketDistributor.sendToPlayersTrackingEntityAndSelf(
+                    entity,
+                    new SyncEntityEffectsMessage(entity.getId(), new ArrayList<>(currentEffects)));
         }
-
     }
 
     @SubscribeEvent
@@ -158,14 +178,20 @@ public record SyncEntityEffectsMessage(int entityId, List<MobEffectInstance> eff
         syncEffectsAfterRemoval(event.getEffectInstance(), target);
     }
 
-    public static void syncEffectsAfterRemoval(MobEffectInstance effectInstance, LivingEntity entity2) {
+    public static void syncEffectsAfterRemoval(
+            MobEffectInstance effectInstance, LivingEntity entity2) {
         if (!entity2.level().isClientSide()) {
-            List<MobEffectInstance> effects = entity2.getActiveEffects().stream()
-                    .filter((effect) -> effectInstance == null || effect.getEffect().value() != effectInstance.getEffect().value())
-                    .toList();
-            PacketDistributor.sendToPlayersTrackingEntityAndSelf(entity2, new SyncEntityEffectsMessage(entity2.getId(), effects));
+            List<MobEffectInstance> effects =
+                    entity2.getActiveEffects().stream()
+                            .filter(
+                                    (effect) ->
+                                            effectInstance == null
+                                                    || effect.getEffect().value()
+                                                            != effectInstance.getEffect().value())
+                            .toList();
+            PacketDistributor.sendToPlayersTrackingEntityAndSelf(
+                    entity2, new SyncEntityEffectsMessage(entity2.getId(), effects));
         }
-
     }
 
     static {

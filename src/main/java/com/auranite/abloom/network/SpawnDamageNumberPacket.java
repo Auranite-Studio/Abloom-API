@@ -2,10 +2,12 @@ package com.auranite.abloom.network;
 
 import com.auranite.abloom.AbloomMod;
 import com.auranite.abloom.util.IElementalType;
+
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+
 import org.jetbrains.annotations.Nullable;
 
 public record SpawnDamageNumberPacket(
@@ -16,12 +18,12 @@ public record SpawnDamageNumberPacket(
         boolean isCrit,
         boolean hasBreak,
         boolean isMultiCrit,
-        float resistancePercent
-) implements CustomPacketPayload {
+        float resistancePercent)
+        implements CustomPacketPayload {
 
-    public static final Type<SpawnDamageNumberPacket> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(AbloomMod.MODID, "spawn_damage_number")
-    );
+    public static final Type<SpawnDamageNumberPacket> TYPE =
+            new Type<>(
+                    ResourceLocation.fromNamespaceAndPath(AbloomMod.MODID, "spawn_damage_number"));
 
     public static final StreamCodec<FriendlyByteBuf, SpawnDamageNumberPacket> STREAM_CODEC =
             new StreamCodec<>() {
@@ -30,13 +32,23 @@ public record SpawnDamageNumberPacket(
                     int entityId = buffer.readInt();
                     float damage = buffer.readFloat();
                     boolean hasType = buffer.readBoolean();
-                    @Nullable IElementalType elementType = hasType ? IElementalType.byName(buffer.readUtf()).orElse(null) : null;
+                    @Nullable
+                    IElementalType elementType =
+                            hasType ? IElementalType.byName(buffer.readUtf()).orElse(null) : null;
                     int color = buffer.readInt();
                     boolean isCrit = buffer.readBoolean();
                     boolean hasBreak = buffer.readBoolean();
                     boolean isMultiCrit = buffer.readBoolean();
                     float resistancePercent = buffer.readFloat();
-                    return new SpawnDamageNumberPacket(entityId, damage, elementType, color, isCrit, hasBreak, isMultiCrit, resistancePercent);
+                    return new SpawnDamageNumberPacket(
+                            entityId,
+                            damage,
+                            elementType,
+                            color,
+                            isCrit,
+                            hasBreak,
+                            isMultiCrit,
+                            resistancePercent);
                 }
 
                 @Override

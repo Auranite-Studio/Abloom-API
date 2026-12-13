@@ -1,23 +1,20 @@
 package com.auranite.abloom.datapack;
 
 import com.auranite.abloom.util.ElementType;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
-import com.google.gson.JsonDeserializationContext;
-import com.google.gson.JsonDeserializer;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
-import net.minecraft.resources.ResourceLocation;
-import org.jetbrains.annotations.Nullable;
 
-import java.lang.reflect.Type;
+import net.minecraft.resources.ResourceLocation;
+
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Immutable data representation of a custom elemental type loaded from a datapack JSON file.
- * 
+ *
  * <p>JSON format example:
+ *
  * <pre>{@code
  * {
  *   "element_id": "yourmod:custom_element",
@@ -48,33 +45,25 @@ public record CustomElementData(
         boolean canResonanceAccumulation,
         double resonanceDmgMultiplier,
         @Nullable ResonanceEffectConfig resonanceEffect,
-        @Nullable ResourceLocation resonanceDisplayEffect
-) {
-    /**
-     * Configuration for the resonance effect triggered at 100 accumulation points.
-     */
-    public record ResonanceEffectConfig(
-            ResourceLocation effect,
-            int duration,
-            int amplifier
-    ) {
+        @Nullable ResourceLocation resonanceDisplayEffect) {
+    /** Configuration for the resonance effect triggered at 100 accumulation points. */
+    public record ResonanceEffectConfig(ResourceLocation effect, int duration, int amplifier) {
         public ResonanceEffectConfig {
-            if (effect == null) throw new IllegalArgumentException("Resonance effect must not be null");
+            if (effect == null)
+                throw new IllegalArgumentException("Resonance effect must not be null");
             if (duration <= 0) throw new IllegalArgumentException("Duration must be positive");
             if (amplifier < 0) throw new IllegalArgumentException("Amplifier must be non-negative");
         }
     }
 
-    /**
-     * Builder for constructing {@link CustomElementData} instances.
-     */
+    /** Builder for constructing {@link CustomElementData} instances. */
     public static Builder builder() {
         return new Builder();
     }
 
     /**
-     * Returns the name part of elementId (without namespace).
-     * Used as the enum-style name for CustomElementType (e.g., "CUSTOM_ELEMENT").
+     * Returns the name part of elementId (without namespace). Used as the enum-style name for
+     * CustomElementType (e.g., "CUSTOM_ELEMENT").
      */
     public String getElementName() {
         return elementId.getPath().toUpperCase(java.util.Locale.ROOT);
@@ -91,12 +80,13 @@ public record CustomElementData(
     }
 
     /**
-     * Returns the display name for this element.
-     * Falls back to element name if no translation key is provided.
+     * Returns the display name for this element. Falls back to element name if no translation key
+     * is provided.
      */
     public String getDisplayName() {
         if (elementTranslationKey != null) {
-            // Extract display name from translation key (e.g., "element.yourmod.custom" -> "Custom")
+            // Extract display name from translation key (e.g., "element.yourmod.custom" ->
+            // "Custom")
             String[] parts = elementTranslationKey.split("\\.");
             if (parts.length >= 3) {
                 String rawName = parts[2];
@@ -110,6 +100,7 @@ public record CustomElementData(
 
     /**
      * Returns the raw element translation key for use with Component.translatable().
+     *
      * @return the elementTranslationKey, or null if not set
      */
     @Nullable
@@ -119,6 +110,7 @@ public record CustomElementData(
 
     /**
      * Returns the raw resonance translation key for use with Component.translatable().
+     *
      * @return the resonanceTranslationKey, or null if not set
      */
     @Nullable
@@ -128,7 +120,7 @@ public record CustomElementData(
 
     /**
      * Parses a {@link CustomElementData} from a JSON object.
-     * 
+     *
      * @param json the JSON object to parse
      * @return the parsed CustomElementData instance
      * @throws JsonParseException if required fields are missing or invalid
@@ -160,7 +152,8 @@ public record CustomElementData(
                     String damageTypeStr = damageTypesArray.get(i).getAsString();
                     overrideDamageTypes[i] = ResourceLocation.tryParse(damageTypeStr);
                     if (overrideDamageTypes[i] == null) {
-                        throw new IllegalArgumentException("Invalid damage type in override_damage_types: " + damageTypeStr);
+                        throw new IllegalArgumentException(
+                                "Invalid damage type in override_damage_types: " + damageTypeStr);
                     }
                 }
             }
@@ -185,19 +178,22 @@ public record CustomElementData(
 
         // Parse element_translation_key (optional)
         String elementTranslationKey = null;
-        if (json.has("element_translation_key") && !json.get("element_translation_key").isJsonNull()) {
+        if (json.has("element_translation_key")
+                && !json.get("element_translation_key").isJsonNull()) {
             elementTranslationKey = json.get("element_translation_key").getAsString();
         }
 
         // Parse resonance_translation_key (optional)
         String resonanceTranslationKey = null;
-        if (json.has("resonance_translation_key") && !json.get("resonance_translation_key").isJsonNull()) {
+        if (json.has("resonance_translation_key")
+                && !json.get("resonance_translation_key").isJsonNull()) {
             resonanceTranslationKey = json.get("resonance_translation_key").getAsString();
         }
 
         // Parse can_resonance_accumulation (optional, defaults to true)
         boolean canResonanceAccumulation = true;
-        if (json.has("can_resonance_accumulation") && !json.get("can_resonance_accumulation").isJsonNull()) {
+        if (json.has("can_resonance_accumulation")
+                && !json.get("can_resonance_accumulation").isJsonNull()) {
             canResonanceAccumulation = json.get("can_resonance_accumulation").getAsBoolean();
         }
 
@@ -207,9 +203,11 @@ public record CustomElementData(
             baseElement = json.get("base_element").getAsString();
         }
 
-        // Parse resonance_dmg_multiplier (optional, defaults to base element's threshold multiplier)
+        // Parse resonance_dmg_multiplier (optional, defaults to base element's threshold
+        // multiplier)
         double resonanceDmgMultiplier;
-        if (json.has("resonance_dmg_multiplier") && !json.get("resonance_dmg_multiplier").isJsonNull()) {
+        if (json.has("resonance_dmg_multiplier")
+                && !json.get("resonance_dmg_multiplier").isJsonNull()) {
             resonanceDmgMultiplier = json.get("resonance_dmg_multiplier").getAsDouble();
         } else if (baseElement != null) {
             // Use base element's threshold multiplier as default
@@ -231,7 +229,8 @@ public record CustomElementData(
 
         // Parse resonance_display_effect (optional)
         ResourceLocation resonanceDisplayEffect = null;
-        if (json.has("resonance_display_effect") && !json.get("resonance_display_effect").isJsonNull()) {
+        if (json.has("resonance_display_effect")
+                && !json.get("resonance_display_effect").isJsonNull()) {
             String displayEffectStr = json.get("resonance_display_effect").getAsString();
             resonanceDisplayEffect = ResourceLocation.tryParse(displayEffectStr);
         }
@@ -246,8 +245,7 @@ public record CustomElementData(
                 canResonanceAccumulation,
                 resonanceDmgMultiplier,
                 resonanceEffect,
-                resonanceDisplayEffect
-        );
+                resonanceDisplayEffect);
     }
 
     private static ResonanceEffectConfig parseResonanceEffect(JsonObject resonanceJson) {
@@ -264,7 +262,8 @@ public record CustomElementData(
                 throw new IllegalArgumentException("Invalid resonance effect: " + effectStr);
             }
         } else {
-            throw new IllegalArgumentException("Missing required field in resonance_effect: effect");
+            throw new IllegalArgumentException(
+                    "Missing required field in resonance_effect: effect");
         }
 
         // Parse config (required)
@@ -272,7 +271,8 @@ public record CustomElementData(
         if (resonanceJson.has("config") && !resonanceJson.get("config").isJsonNull()) {
             config = resonanceJson.get("config").getAsJsonObject();
         } else {
-            throw new IllegalArgumentException("Missing required field in resonance_effect: config");
+            throw new IllegalArgumentException(
+                    "Missing required field in resonance_effect: config");
         }
 
         // Parse duration (required)
@@ -283,7 +283,8 @@ public record CustomElementData(
                 throw new IllegalArgumentException("Duration must be positive: " + duration);
             }
         } else {
-            throw new IllegalArgumentException("Missing required field in resonance_effect.config: duration");
+            throw new IllegalArgumentException(
+                    "Missing required field in resonance_effect.config: duration");
         }
 
         // Parse amplifier (required)
@@ -294,15 +295,14 @@ public record CustomElementData(
                 throw new IllegalArgumentException("Amplifier must be non-negative: " + amplifier);
             }
         } else {
-            throw new IllegalArgumentException("Missing required field in resonance_effect.config: amplifier");
+            throw new IllegalArgumentException(
+                    "Missing required field in resonance_effect.config: amplifier");
         }
 
         return new ResonanceEffectConfig(effect, duration, amplifier);
     }
 
-    /**
-     * Builder class for constructing {@link CustomElementData} instances.
-     */
+    /** Builder class for constructing {@link CustomElementData} instances. */
     public static class Builder {
         private ResourceLocation elementId;
         private ResourceLocation[] overrideDamageTypes = new ResourceLocation[0];
@@ -321,7 +321,8 @@ public record CustomElementData(
         }
 
         public Builder overrideDamageTypes(ResourceLocation... overrideDamageTypes) {
-            this.overrideDamageTypes = overrideDamageTypes != null ? overrideDamageTypes : new ResourceLocation[0];
+            this.overrideDamageTypes =
+                    overrideDamageTypes != null ? overrideDamageTypes : new ResourceLocation[0];
             return this;
         }
 
@@ -379,8 +380,7 @@ public record CustomElementData(
                     canResonanceAccumulation,
                     resonanceDmgMultiplier,
                     resonanceEffect,
-                    resonanceDisplayEffect
-            );
+                    resonanceDisplayEffect);
         }
     }
 }

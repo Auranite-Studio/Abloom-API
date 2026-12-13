@@ -7,6 +7,7 @@ import com.auranite.abloom.util.DamageModificationManager;
 import com.auranite.abloom.util.ElementResistanceManager;
 import com.auranite.abloom.util.ElementType;
 import com.auranite.abloom.util.IElementalType;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -32,12 +33,12 @@ import java.util.Map;
 /**
  * Public elemental damage API and NeoForge event entry points.
  *
- * <p>Calculation, resonance, accumulation, stage progression and display state are owned
- * by the package-private collaborators in this package. Existing integrations can continue
- * to use this facade, including the binary-compatible {@link ElementType} overloads.</p>
+ * <p>Calculation, resonance, accumulation, stage progression and display state are owned by the
+ * package-private collaborators in this package. Existing integrations can continue to use this
+ * facade, including the binary-compatible {@link ElementType} overloads.
  *
- * <p>Register callbacks through {@link DamageModificationManager}: positive priorities run
- * before elemental processing, and zero/negative priorities run afterwards.</p>
+ * <p>Register callbacks through {@link DamageModificationManager}: positive priorities run before
+ * elemental processing, and zero/negative priorities run afterwards.
  */
 @EventBusSubscriber(modid = AbloomMod.MODID)
 public class ElementDamageHandler {
@@ -50,20 +51,23 @@ public class ElementDamageHandler {
             ElementTypeResolver.ENCHANTMENT_ELEMENT_MAP;
 
     /** Preserves earlier event changes and passes the original base damage to every callback. */
-    public static float processDamageWithPriority(LivingEntity target, DamageSource source,
-                                                  float baseDamage, float modifiedDamage) {
+    public static float processDamageWithPriority(
+            LivingEntity target, DamageSource source, float baseDamage, float modifiedDamage) {
         if (target == null || source == null) return modifiedDamage;
-        float beforeAbloom = DamageModificationManager.processHighPriorityDamage(
-                target, source, baseDamage, modifiedDamage);
+        float beforeAbloom =
+                DamageModificationManager.processHighPriorityDamage(
+                        target, source, baseDamage, modifiedDamage);
         float afterAbloom = ElementDamageProcessor.processLivingHurt(target, source, beforeAbloom);
-        return DamageModificationManager.processLowPriorityDamage(target, source, baseDamage, afterAbloom);
+        return DamageModificationManager.processLowPriorityDamage(
+                target, source, baseDamage, afterAbloom);
     }
 
     public static boolean isProcessingDamage() {
         return ElementDamageProcessor.isProcessingDamage();
     }
 
-    /** Colors are resolved directly; retain the initialization hook for existing integrations. */
+    /** @deprecated Use {@link #initEnchantmentElementMapping()}. Colors need no initialization. */
+    @Deprecated
     public static void initDamageColors() {
         initEnchantmentElementMapping();
     }
@@ -114,8 +118,12 @@ public class ElementDamageHandler {
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onLivingHurt(LivingDamageEvent.Pre event) {
         if (isProcessingDamage()) return;
-        event.setNewDamage(processDamageWithPriority(
-                event.getEntity(), event.getSource(), event.getOriginalDamage(), event.getNewDamage()));
+        event.setNewDamage(
+                processDamageWithPriority(
+                        event.getEntity(),
+                        event.getSource(),
+                        event.getOriginalDamage(),
+                        event.getNewDamage()));
     }
 
     @SubscribeEvent
@@ -125,7 +133,9 @@ public class ElementDamageHandler {
 
     @SubscribeEvent
     public static void onEntityLeaveLevel(EntityLeaveLevelEvent event) {
-        if (event.getEntity() instanceof LivingEntity entity) removeEntityState(entity);
+        if (!event.getLevel().isClientSide() && event.getEntity() instanceof LivingEntity entity) {
+            removeEntityState(entity);
+        }
     }
 
     @SubscribeEvent
@@ -153,8 +163,10 @@ public class ElementDamageHandler {
         return ElementalWeaponComponent.withElement(new ItemStack(item, count), type);
     }
 
-    public static ItemStack createElementalItemWithAccum(Item item, IElementalType type, int count, float accumPoints) {
-        return ElementalWeaponComponent.withElementAndAccum(new ItemStack(item, count), type, accumPoints);
+    public static ItemStack createElementalItemWithAccum(
+            Item item, IElementalType type, int count, float accumPoints) {
+        return ElementalWeaponComponent.withElementAndAccum(
+                new ItemStack(item, count), type, accumPoints);
     }
 
     public static void spawnStatusText(LivingEntity entity, Component textComponent, int color) {
@@ -173,9 +185,12 @@ public class ElementDamageHandler {
         return ResonanceAccumulator.THRESHOLD;
     }
 
+    /** @deprecated The threshold is fixed. Use {@link #getThreshold()} to read it. */
+    @Deprecated
     public static void setThreshold(int threshold) {
         throw new UnsupportedOperationException(
-                "THRESHOLD is a compile-time constant. Change the THRESHOLD field in ResonanceAccumulator and rebuild.");
+                "THRESHOLD is a compile-time constant. Change the THRESHOLD field in"
+                        + " ResonanceAccumulator and rebuild.");
     }
 
     public static void setBaseAccumulation(float value) {
@@ -190,18 +205,38 @@ public class ElementDamageHandler {
         dealElementDamage(target, type, amount, 1.0f, null);
     }
 
-    public static void dealElementDamage(Entity target, IElementalType type, float amount, int accumulationPoints) {
-        dealElementDamage(target, type, amount, accumulationPoints >= 0 ? accumulationPoints : -accumulationPoints, null);
+    public static void dealElementDamage(
+            Entity target, IElementalType type, float amount, int accumulationPoints) {
+        dealElementDamage(
+                target,
+                type,
+                amount,
+                accumulationPoints >= 0 ? accumulationPoints : -accumulationPoints,
+                null);
     }
 
-    public static void dealElementDamage(Entity target, IElementalType type, float amount, float accumMultiplier, Entity attacker) {
+    public static void dealElementDamage(
+            Entity target,
+            IElementalType type,
+            float amount,
+            float accumMultiplier,
+            Entity attacker) {
         dealElementDamage(target, type, amount, accumMultiplier, attacker, false);
     }
 
-    /** Direct API path used by DoT; the resulting hurt call is protected from repeated elemental processing. */
-    public static void dealElementDamage(Entity target, IElementalType type, float amount, float accumMultiplier,
-                                          Entity attacker, boolean bypassKnockback) {
-        ElementDamageProcessor.dealElementDamage(target, type, amount, accumMultiplier, attacker, bypassKnockback);
+    /**
+     * Direct API path used by DoT; the resulting hurt call is protected from repeated elemental
+     * processing.
+     */
+    public static void dealElementDamage(
+            Entity target,
+            IElementalType type,
+            float amount,
+            float accumMultiplier,
+            Entity attacker,
+            boolean bypassKnockback) {
+        ElementDamageProcessor.dealElementDamage(
+                target, type, amount, accumMultiplier, attacker, bypassKnockback);
     }
 
     // Keep these descriptors for mods compiled against the original ElementType API.
@@ -209,21 +244,30 @@ public class ElementDamageHandler {
         dealElementDamage(target, (IElementalType) type, amount);
     }
 
-    public static void dealElementDamage(Entity target, ElementType type, float amount, int accumulationPoints) {
+    public static void dealElementDamage(
+            Entity target, ElementType type, float amount, int accumulationPoints) {
         dealElementDamage(target, (IElementalType) type, amount, accumulationPoints);
     }
 
-    public static void dealElementDamage(Entity target, ElementType type, float amount, float accumMultiplier) {
+    public static void dealElementDamage(
+            Entity target, ElementType type, float amount, float accumMultiplier) {
         dealElementDamage(target, (IElementalType) type, amount, accumMultiplier, null);
     }
 
-    public static void dealElementDamage(Entity target, ElementType type, float amount, float accumMultiplier, Entity attacker) {
+    public static void dealElementDamage(
+            Entity target, ElementType type, float amount, float accumMultiplier, Entity attacker) {
         dealElementDamage(target, (IElementalType) type, amount, accumMultiplier, attacker);
     }
 
-    public static void dealElementDamage(Entity target, ElementType type, float amount, float accumMultiplier,
-                                          Entity attacker, boolean bypassKnockback) {
-        dealElementDamage(target, (IElementalType) type, amount, accumMultiplier, attacker, bypassKnockback);
+    public static void dealElementDamage(
+            Entity target,
+            ElementType type,
+            float amount,
+            float accumMultiplier,
+            Entity attacker,
+            boolean bypassKnockback) {
+        dealElementDamage(
+                target, (IElementalType) type, amount, accumMultiplier, attacker, bypassKnockback);
     }
 
     public static void addElementPoints(LivingEntity entity, IElementalType type, int points) {
@@ -242,16 +286,21 @@ public class ElementDamageHandler {
         ResonanceAccumulator.resetAllElementPoints(entity);
     }
 
-    /** Sends positive point counts to tracking players and the entity itself, including an empty reset. */
+    /**
+     * Sends positive point counts to tracking players and the entity itself, including an empty
+     * reset.
+     */
     public static void syncAccumulationToClients(LivingEntity entity) {
         ResonanceAccumulator.sync(entity);
     }
 
     public static int getAccumulationProgress(LivingEntity entity, IElementalType type) {
-        return (ResonanceAccumulator.getPoints(entity, type) * 100) / ResonanceAccumulator.THRESHOLD;
+        return (ResonanceAccumulator.getPoints(entity, type) * 100)
+                / ResonanceAccumulator.THRESHOLD;
     }
 
-    public static ElementResistanceManager.Resistance getEntityResistance(Entity entity, IElementalType type) {
+    public static ElementResistanceManager.Resistance getEntityResistance(
+            Entity entity, IElementalType type) {
         return ElementResistanceManager.getResistance(entity, type);
     }
 
@@ -261,9 +310,14 @@ public class ElementDamageHandler {
         }
     }
 
-    public static void applyElementalDamageInstant(Entity target, Entity source, IElementalType elementalType,
-                                                   float baseDamage, float accumPoints) {
-        ElementDamageProcessor.dealElementDamage(target, elementalType, baseDamage, accumPoints, source, false);
+    public static void applyElementalDamageInstant(
+            Entity target,
+            Entity source,
+            IElementalType elementalType,
+            float baseDamage,
+            float accumPoints) {
+        ElementDamageProcessor.dealElementDamage(
+                target, elementalType, baseDamage, accumPoints, source, false);
     }
 
     public static boolean isCritical(CritResult critResult) {
@@ -274,18 +328,28 @@ public class ElementDamageHandler {
         return critResult != null && critResult.isMultiCrit();
     }
 
-    public static float triggerShatteredResonanceExplosion(LivingEntity target, IElementalType type, float baseDamage) {
+    public static float triggerShatteredResonanceExplosion(
+            LivingEntity target, IElementalType type, float baseDamage) {
         return triggerShatteredResonanceExplosion(target, type, baseDamage, 0.0f, null);
     }
 
-    public static float triggerShatteredResonanceExplosion(LivingEntity target, IElementalType type,
-                                                          float baseDamage, float resonanceFrequency) {
-        return triggerShatteredResonanceExplosion(target, type, baseDamage, resonanceFrequency, null);
+    public static float triggerShatteredResonanceExplosion(
+            LivingEntity target, IElementalType type, float baseDamage, float resonanceFrequency) {
+        return triggerShatteredResonanceExplosion(
+                target, type, baseDamage, resonanceFrequency, null);
     }
 
-    /** Applies a half-duration resonance and its crit without consuming the target's accumulated points. */
-    public static float triggerShatteredResonanceExplosion(LivingEntity target, IElementalType type, float baseDamage,
-                                                          float resonanceFrequency, LivingEntity attacker) {
-        return ResonanceHandler.triggerShattered(target, type, baseDamage, resonanceFrequency, attacker);
+    /**
+     * Applies a half-duration resonance and its crit without consuming the target's accumulated
+     * points.
+     */
+    public static float triggerShatteredResonanceExplosion(
+            LivingEntity target,
+            IElementalType type,
+            float baseDamage,
+            float resonanceFrequency,
+            LivingEntity attacker) {
+        return ResonanceHandler.triggerShattered(
+                target, type, baseDamage, resonanceFrequency, attacker);
     }
 }

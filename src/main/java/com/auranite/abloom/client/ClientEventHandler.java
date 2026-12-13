@@ -4,6 +4,7 @@ import com.auranite.abloom.config.AbloomConfig;
 import com.auranite.abloom.network.ClientEntityEffectsStorage;
 import com.auranite.abloom.network.ClientResonanceAccumulationStorage;
 import com.auranite.abloom.util.EffectRenderUtil;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -34,11 +35,16 @@ public class ClientEventHandler {
 
         for (Entity entity : level.entitiesForRendering()) {
             if (entity instanceof LivingEntity livingEntity) {
-                boolean isPlayerSelf = entity instanceof Player && mc.player != null && entity.getId() == mc.player.getId();
+                boolean isPlayerSelf =
+                        entity instanceof Player
+                                && mc.player != null
+                                && entity.getId() == mc.player.getId();
                 boolean isOtherPlayer = entity instanceof Player && !isPlayerSelf;
-                boolean shouldRender = !(entity instanceof Player) ||
-                        isPlayerSelf && AbloomConfig.CLIENT_CONFIG.SHOW_SELF_POTION.get() ||
-                        isOtherPlayer && AbloomConfig.CLIENT_CONFIG.SHOW_OTHER_POTION.get();
+                boolean shouldRender =
+                        !(entity instanceof Player)
+                                || isPlayerSelf && AbloomConfig.CLIENT_CONFIG.SHOW_SELF_POTION.get()
+                                || isOtherPlayer
+                                        && AbloomConfig.CLIENT_CONFIG.SHOW_OTHER_POTION.get();
 
                 if (!shouldRender) continue;
 
@@ -46,13 +52,20 @@ public class ClientEventHandler {
                 double y = entity.yo + (entity.getY() - entity.yo) * partialTick;
                 double z = entity.zo + (entity.getZ() - entity.zo) * partialTick;
 
-                float distance = (float) Math.sqrt(
-                        (x - camPos.x) * (x - camPos.x) +
-                        (y - camPos.y) * (y - camPos.y) +
-                        (z - camPos.z) * (z - camPos.z));
+                float distance =
+                        (float)
+                                Math.sqrt(
+                                        (x - camPos.x) * (x - camPos.x)
+                                                + (y - camPos.y) * (y - camPos.y)
+                                                + (z - camPos.z) * (z - camPos.z));
 
-                float maxDist = ((Number) AbloomConfig.CLIENT_CONFIG.MAX_DISTANCE.get()).floatValue();
-                float maxDistNoLoS = ((Number) AbloomConfig.CLIENT_CONFIG.MAX_DISTANCE_WITHOUT_LINE_OF_SIGHT.get()).floatValue();
+                float maxDist =
+                        ((Number) AbloomConfig.CLIENT_CONFIG.MAX_DISTANCE.get()).floatValue();
+                float maxDistNoLoS =
+                        ((Number)
+                                        AbloomConfig.CLIENT_CONFIG
+                                                .MAX_DISTANCE_WITHOUT_LINE_OF_SIGHT.get())
+                                .floatValue();
 
                 if (distance > maxDist) continue;
                 if (distance > maxDistNoLoS) {
@@ -63,26 +76,53 @@ public class ClientEventHandler {
                 var entityRenderer = dispatcher.getRenderer(entity);
 
                 boolean hasEffects = ClientEntityEffectsStorage.hasEntityEffects(entity.getId());
-                boolean hasResonance = ClientResonanceAccumulationStorage.hasEntityAccumulation(entity.getId());
+                boolean hasResonance =
+                        ClientResonanceAccumulationStorage.hasEntityAccumulation(entity.getId());
 
                 if (!hasEffects && !hasResonance) continue;
 
                 if (hasEffects) {
                     var effects = ClientEntityEffectsStorage.getEntityEffects(entity.getId());
                     if (effects != null && !effects.isEmpty()) {
-                        var resonancePoints = hasResonance
-                                ? ClientResonanceAccumulationStorage.getEntityAccumulation(entity.getId())
-                                : null;
+                        var resonancePoints =
+                                hasResonance
+                                        ? ClientResonanceAccumulationStorage.getEntityAccumulation(
+                                                entity.getId())
+                                        : null;
 
-                        EffectRenderUtil.renderAllMobEffects(entity, poseStack, buffers, camera, entityRenderer, partialTick,
-                                x - camPos.x, y - camPos.y, z - camPos.z, effects, false, resonancePoints);
+                        EffectRenderUtil.renderAllMobEffects(
+                                entity,
+                                poseStack,
+                                buffers,
+                                camera,
+                                entityRenderer,
+                                partialTick,
+                                x - camPos.x,
+                                y - camPos.y,
+                                z - camPos.z,
+                                effects,
+                                false,
+                                resonancePoints);
                     }
                 }
 
                 if (hasResonance && !hasEffects) {
-                    var resonancePoints = ClientResonanceAccumulationStorage.getEntityAccumulation(entity.getId());
-                    EffectRenderUtil.renderAllMobEffects(entity, poseStack, buffers, camera, entityRenderer, partialTick,
-                            x - camPos.x, y - camPos.y, z - camPos.z, new java.util.ArrayList<>(), false, resonancePoints);
+                    var resonancePoints =
+                            ClientResonanceAccumulationStorage.getEntityAccumulation(
+                                    entity.getId());
+                    EffectRenderUtil.renderAllMobEffects(
+                            entity,
+                            poseStack,
+                            buffers,
+                            camera,
+                            entityRenderer,
+                            partialTick,
+                            x - camPos.x,
+                            y - camPos.y,
+                            z - camPos.z,
+                            new java.util.ArrayList<>(),
+                            false,
+                            resonancePoints);
                 }
             }
         }
