@@ -3,19 +3,15 @@ package com.auranite.abloom.util;
 import com.auranite.abloom.config.AbloomConfig;
 import com.auranite.abloom.init.AbloomModEffects;
 import com.auranite.abloom.network.ClientEntityEffectsStorage;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.Font.DisplayMode;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.RenderType.CompositeState;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Holder;
@@ -272,56 +268,27 @@ public class EffectRenderUtil {
             float halfSize,
             MultiBufferSource buffers)
             throws Exception {
-        CompositeState state =
-                CompositeState.builder()
-                        .setShaderState(
-                                RenderStateShard.RENDERTYPE_ITEM_ENTITY_TRANSLUCENT_CULL_SHADER)
-                        .setTextureState(
-                                new RenderStateShard.TextureStateShard(
-                                        sprite.atlasLocation(), false, false))
-                        .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
-                        .setOutputState(RenderStateShard.MAIN_TARGET)
-                        .setLightmapState(RenderStateShard.LIGHTMAP)
-                        .setOverlayState(RenderStateShard.OVERLAY)
-                        .setWriteMaskState(RenderStateShard.COLOR_DEPTH_WRITE)
-                        .setDepthTestState(RenderStateShard.NO_DEPTH_TEST)
-                        .createCompositeState(false);
-
-        RenderType renderType =
-                RenderType.create(
-                        "buffered_effect_icon",
-                        DefaultVertexFormat.NEW_ENTITY,
-                        Mode.QUADS,
-                        1536,
-                        state);
-        VertexConsumer buffer = buffers.getBuffer(renderType);
+        // Match the depth test and lighting of the labels drawn with DisplayMode.NORMAL.
+        VertexConsumer buffer = buffers.getBuffer(RenderType.text(sprite.atlasLocation()));
         Matrix4f matrix = poseStack.last().pose();
 
         float u0 = sprite.getU0(), u1 = sprite.getU1(), v0 = sprite.getV0(), v1 = sprite.getV1();
         buffer.addVertex(matrix, -halfSize, -halfSize, 0.0F)
                 .setColor(1.0F, 1.0F, 1.0F, 1.0F)
                 .setUv(u0, v0)
-                .setUv1(0, 10)
-                .setUv2(240, 240)
-                .setNormal(0.0F, 0.0F, 1.0F);
+                .setUv2(240, 240);
         buffer.addVertex(matrix, -halfSize, halfSize, 0.0F)
                 .setColor(1.0F, 1.0F, 1.0F, 1.0F)
                 .setUv(u0, v1)
-                .setUv1(0, 10)
-                .setUv2(240, 240)
-                .setNormal(0.0F, 0.0F, 1.0F);
+                .setUv2(240, 240);
         buffer.addVertex(matrix, halfSize, halfSize, 0.0F)
                 .setColor(1.0F, 1.0F, 1.0F, 1.0F)
                 .setUv(u1, v1)
-                .setUv1(0, 10)
-                .setUv2(240, 240)
-                .setNormal(0.0F, 0.0F, 1.0F);
+                .setUv2(240, 240);
         buffer.addVertex(matrix, halfSize, -halfSize, 0.0F)
                 .setColor(1.0F, 1.0F, 1.0F, 1.0F)
                 .setUv(u1, v0)
-                .setUv1(0, 10)
-                .setUv2(240, 240)
-                .setNormal(0.0F, 0.0F, 1.0F);
+                .setUv2(240, 240);
     }
 
     private static void drawFallbackText(
