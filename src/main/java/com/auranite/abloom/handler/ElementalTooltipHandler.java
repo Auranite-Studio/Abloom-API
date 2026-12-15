@@ -4,12 +4,14 @@ import com.auranite.abloom.AbloomMod;
 import com.auranite.abloom.component.ElementalResistanceComponent;
 import com.auranite.abloom.init.AbloomModAttributes;
 import com.auranite.abloom.registries.ElementalWeaponRegistry;
+import com.auranite.abloom.util.ElementType;
 import com.auranite.abloom.util.ElementalWeaponUtils;
 import com.auranite.abloom.util.IElementalType;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -23,6 +25,9 @@ import java.util.Map;
 
 @EventBusSubscriber(modid = AbloomMod.MODID)
 public class ElementalTooltipHandler {
+    private static final Style ICON_STYLE = Style.EMPTY
+            .withFont(ResourceLocation.fromNamespaceAndPath(AbloomMod.MODID, "elements"))
+            .withColor(0xFFFFFF);
 
     private static final String KEY_ELEMENT_FIRE = "elemental.tooltip.fire";
     private static final String KEY_ELEMENT_PHYSICAL = "elemental.tooltip.physical";
@@ -260,7 +265,28 @@ public class ElementalTooltipHandler {
             }
         }
         text.setStyle(text.getStyle().withColor(getElementColor(type)));
-        return text;
+        if (!(type instanceof ElementType element)) return text;
+
+        String glyph = switch (element) {
+            case FIRE -> "\uE000";
+            case PHYSICAL -> "\uE001";
+            case WIND -> "\uE002";
+            case EARTH -> "\uE003";
+            case WATER -> "\uE004";
+            case ICE -> "\uE005";
+            case ELECTRIC -> "\uE006";
+            case ENERGY -> "\uE007";
+            case NATURAL -> "\uE008";
+            case QUANTUM -> "\uE009";
+            case ETHER -> "\uE00A";
+            case LIGHT -> "\uE00B";
+            case SHADOW -> "\uE00C";
+            case PRISMATIC -> "\uE00D";
+        };
+        return Component.empty()
+                .append(Component.literal(glyph).setStyle(ICON_STYLE))
+                .append(" ")
+                .append(text);
     }
 
     private static void handleResistanceTooltip(ItemStack stack, ItemTooltipEvent event) {
