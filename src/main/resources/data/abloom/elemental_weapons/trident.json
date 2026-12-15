@@ -15,10 +15,10 @@
       "element": "WATER",
       "damage_multiplier": 1.0,
       "accumulation_multiplier": 4.0
-    },
+    }
+  },
     "base_element": "WATER",
     "crit_chance": 0.24,
     "crit_damage": 0.75,
     "resonance_frequency": 50
-  }
 }

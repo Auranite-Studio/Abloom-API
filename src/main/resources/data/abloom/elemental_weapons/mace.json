@@ -15,10 +15,10 @@
       "element": "PHYSICAL",
       "damage_multiplier": 1.00,
       "accumulation_multiplier": 10
-    },
+    }
+  },
     "base_element": "PHYSICAL",
     "crit_chance": 0.24,
     "crit_damage": 1.5,
     "resonance_frequency": 75
-  }
 }

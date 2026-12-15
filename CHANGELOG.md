@@ -1,3 +1,15 @@
+**1.0 BETA 44**
+
+* Fixed vanilla weapons json files
+
+
+**1.0 BETA 43**
+
+* Added pixel-art icons for all elemental damage types to weapon tooltips, including attack-stage entries.
+* Reworked all elemental resonance icons in a more vanilla-style pixel-art design.
+* Fixed damage numbers, floating status text, and effect icons rendering at the wrong level or behind world rendering.
+* Fixed elemental weapon information appearing in tooltips for items without elemental weapon data.
+
 **1.0 BETA 42**
 
 * Added `ElementalCombatListener` so other mods can adjust hit damage and resonance effects, force shattered resonance, and react to critical rolls and resonance triggers.
