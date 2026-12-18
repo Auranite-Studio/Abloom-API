@@ -26,6 +26,11 @@ public interface ElementalCombatListener {
 
     default void onCriticalRoll(Hit hit, boolean critical) {}
 
+    /** Reports both flags from the same roll; damage may still be cancelled after this callback. */
+    default void onCriticalRoll(Hit hit, boolean critical, boolean doubleCritical) {
+        onCriticalRoll(hit, critical);
+    }
+
     default MobEffectInstance modifyEffect(LivingEntity target, @Nullable LivingEntity attacker,
             IElementalType type, MobEffectInstance effect) { return effect; }
 
