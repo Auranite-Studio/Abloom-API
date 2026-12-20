@@ -1,7 +1,7 @@
 **1.0 BETA 44**
 
-* Fixed vanilla weapons json files
-
+* Added an `ElementalCombatListener.onCriticalRoll` overload so other mods can distinguish critical hits from double critical hits. Existing listeners remain compatible.
+* Fixed missing resonance frequency bonuses for vanilla swords, axes, the mace, and the trident by moving shared weapon stats out of `stages` in their JSON files.
 
 **1.0 BETA 43**
 
