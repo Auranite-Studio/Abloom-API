@@ -12,6 +12,8 @@ import com.auranite.abloom.registries.ElementalProjectileRegistry;
 import com.auranite.abloom.registries.CustomElementRegistry;
 import com.auranite.abloom.registries.ElementalWeaponRegistry;
 import com.auranite.abloom.network.SyncAbloomDataMessage;
+import com.auranite.abloom.util.ElementResistanceManager;
+import com.auranite.abloom.util.ElementResistanceManager.Resistance;
 import com.auranite.abloom.util.ElementType;
 import com.auranite.abloom.util.IElementalType;
 import com.google.gson.JsonParser;
@@ -71,6 +73,7 @@ public class CombatGameTests {
         var json = data.resolve("fire_stick.json");
         var elements = data.resolveSibling("elemental_types");
         var elementJson = elements.resolve("icon_test.json");
+        var tag = data.resolveSibling("tags/entity_type/element_resistance/icon_test/weakness.json");
         var element = ResourceLocation.parse("abloomtest:icon_test");
         var texture = ResourceLocation.parse("abloomtest:textures/element/test.png");
         var item = ResourceLocation.parse("abloom:fire_stick");
@@ -82,6 +85,10 @@ public class CombatGameTests {
                     ElementType.FIRE, "Invalid override must retain the bundled weapon");
             Files.createDirectories(data);
             Files.createDirectories(elements);
+            Files.createDirectories(tag.getParent());
+            Files.writeString(tag, """
+                    {"values":["minecraft:cow"]}
+                    """);
             Files.writeString(elementJson, """
                     {"element_id":"abloomtest:icon_test","tooltip_icon":"abloomtest:textures/element/test.png"}
                     """);
@@ -95,6 +102,15 @@ public class CombatGameTests {
             var selected = new ArrayList<>(original);
             selected.add("file/" + pack.getFileName());
             server.reloadResources(selected).join();
+            var custom = IElementalType.byName("abloomtest:icon_test").orElseThrow();
+            test.assertValueEqual(ElementResistanceManager.getTagResistance(EntityType.COW, custom),
+                    Resistance.WEAKNESS, "Custom element weakness after reload");
+            test.assertValueEqual(ElementResistanceManager.getTagResistance(EntityType.SNOW_GOLEM, ElementType.ICE),
+                    Resistance.HALF_RESIST, "Bundled ice resistance");
+            Files.delete(tag);
+            server.reloadResources(selected).join();
+            test.assertValueEqual(ElementResistanceManager.getTagResistance(EntityType.COW, custom),
+                    Resistance.ZERO, "Removed weakness must not remain cached");
             test.assertValueEqual(CustomElementRegistry.byElementId(element).orElseThrow().tooltipIcon(),
                     texture, "Dedicated server keeps the texture ID without loading client assets");
             test.assertTrue(SyncAbloomDataMessage.getActive().customElements().stream()
@@ -106,6 +122,9 @@ public class CombatGameTests {
                             && resource.json().contains("ICE")), "Snapshot includes override");
         } finally {
             server.reloadResources(original).join();
+            for (var path = tag; !path.equals(data.getParent()); path = path.getParent()) {
+                Files.deleteIfExists(path);
+            }
             Files.deleteIfExists(elementJson);
             Files.deleteIfExists(elements);
             Files.deleteIfExists(json);

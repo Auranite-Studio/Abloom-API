@@ -20,6 +20,13 @@ public record ElementIconTextures(@Nullable ResourceLocation tooltip, @Nullable 
         }
     }
 
+    /** @deprecated The tooltip and resonance indicator now share one texture. */
+    @Deprecated
+    public ElementIconTextures(@Nullable ResourceLocation tooltip, @Nullable ResourceLocation resonance,
+            @Nullable ResourceLocation damage) {
+        this(tooltip != null ? tooltip : resonance, damage);
+    }
+
     public static ResourceLocation builtin(ElementType type) {
         return BUILTINS.get(type);
     }

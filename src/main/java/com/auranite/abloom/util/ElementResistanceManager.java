@@ -82,7 +82,10 @@ public class ElementResistanceManager {
         }
 
         lookupProvider.lookupOrThrow(Registries.ENTITY_TYPE).get(tag).ifPresent(holders -> {
-            for (var holder : holders) registerTagResistance(holder.value(), elementType, resistance);
+            // A removed tag can retain its old named set after reload. Holders have current membership.
+            for (var holder : holders) {
+                if (holder.is(tag)) registerTagResistance(holder.value(), elementType, resistance);
+            }
         });
     }
 
@@ -146,6 +149,12 @@ public class ElementResistanceManager {
 
         var registered = ENTITY_RESISTANCES.getOrDefault(entityType, Map.of()).get(type);
         if (registered != null) return registered;
+        return getTagResistance(entityType, type);
+    }
+
+    /** Entity-type tags only, independent of programmatic combat overrides. */
+    public static Resistance getTagResistance(EntityType<?> entityType, IElementalType type) {
+        if (entityType == null || type == null) return Resistance.ZERO;
         var tagged = TAG_RESISTANCES.getOrDefault(entityType, Map.of()).get(type);
         if (tagged != null) return tagged;
         tryLazyLoadFromTags(entityType, type);

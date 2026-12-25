@@ -48,6 +48,15 @@ class ElementResistanceManagerTest {
     }
 
     @Test
+    void programmaticResistanceDoesNotCreateATagIndicator() {
+        ElementResistanceManager.registerResistance(EntityType.COW,
+                Map.of(ElementType.WATER, ElementResistanceManager.Resistance.WEAKNESS));
+        assertEquals(ElementResistanceManager.Resistance.ZERO,
+                ElementResistanceManager.getTagResistance(EntityType.COW, ElementType.WATER));
+        assertTrue(ElementResistanceManager.isWeakness(EntityType.COW, ElementType.WATER));
+    }
+
+    @Test
     void resistanceEnumHasExpectedRawTransformations() {
         assertEquals(5.0f, ElementResistanceManager.Resistance.HALF_RESIST.applyToDamage(10.0f));
         assertEquals(5, ElementResistanceManager.Resistance.HALF_RESIST.applyToAccumulation(10));

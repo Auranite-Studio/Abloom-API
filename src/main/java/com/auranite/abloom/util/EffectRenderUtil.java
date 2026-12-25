@@ -77,7 +77,6 @@ public class EffectRenderUtil {
             List<MobEffectInstance> effects,
             boolean isGuiEnvironment,
             Map<IElementalType, Integer> resonancePoints) {
-        int entityId = entity.getId();
         Vec3 renderOffset = entityRenderer.getRenderOffset(entity, partialTicks);
 
         poseStack.pushPose();
@@ -97,18 +96,20 @@ public class EffectRenderUtil {
         float scale = (float) AbloomConfig.CLIENT_CONFIG.getRenderScale();
         float iconWidth = ICON_BASE_SIZE * scale;
         float iconHeight = ICON_BASE_SIZE * scale;
-        int maxIconsPerRow =
-                Math.max(
-                        1,
-                        (int)
-                                Math.floor(
-                                        (entity.getBbWidth() / SCALE_FACTOR * 3.0F + ICON_SPACING)
-                                                / (iconWidth + ICON_SPACING)));
-
-        // Build map: IElementalType -> icon data (effect or points)
         Map<IElementalType, IconData> iconMap = buildIconMap(effects, resonancePoints);
-
         List<IElementalType> sortedTypes = new ArrayList<>(iconMap.keySet());
+        boolean hasMarker = false;
+        for (var type : sortedTypes) {
+            var data = iconMap.get(type);
+            data.resistance = ElementResistanceManager.getTagResistance(entity.getType(), type);
+            hasMarker |= data.resistance != ElementResistanceManager.Resistance.ZERO;
+        }
+        float iconStep = iconWidth + ICON_SPACING;
+        if (hasMarker && sortedTypes.size() > 1) {
+            iconStep = Math.max(iconStep, ResonanceDisplayUtil.markedIconStep(font));
+        }
+        int maxIconsPerRow = Math.max(1, (int) ((entity.getBbWidth() / SCALE_FACTOR * 3.0F
+                + iconStep - iconWidth) / iconStep));
         int totalRows = (int) Math.ceil((double) sortedTypes.size() / maxIconsPerRow);
         for (int row = 0; row < totalRows; ++row) {
             renderRow(
@@ -116,8 +117,9 @@ public class EffectRenderUtil {
                     row,
                     maxIconsPerRow,
                     iconWidth,
+                    iconStep,
                     iconHeight,
-                    entityId,
+                    entity,
                     font,
                     buffers,
                     minecraft,
@@ -163,8 +165,9 @@ public class EffectRenderUtil {
             int row,
             int maxIconsPerRow,
             float iconWidth,
+            float iconStep,
             float iconHeight,
-            int entityId,
+            Entity entity,
             Font font,
             MultiBufferSource buffers,
             Minecraft minecraft,
@@ -174,29 +177,25 @@ public class EffectRenderUtil {
         int startIndex = row * maxIconsPerRow;
         int endIndex = Math.min(startIndex + maxIconsPerRow, types.size());
 
-        float rowWidth =
-                (endIndex - startIndex) * iconWidth
-                        + Math.max(0, (endIndex - startIndex - 1)) * ICON_SPACING;
-        float startX = -rowWidth / 2.0F + iconWidth / 2.0F;
+        float startX = -(endIndex - startIndex - 1) * iconStep / 2.0F;
         float rowY = -(float) row * (iconHeight + ICON_SPACING);
 
         for (int i = startIndex; i < endIndex; i++) {
             IElementalType type = types.get(i);
             IconData data = iconMap.get(type);
             float halfSize = iconWidth / 2.0F;
-            float iconX = startX + (i - startIndex) * (iconWidth + ICON_SPACING);
+            float iconX = startX + (i - startIndex) * iconStep;
 
             PoseStack iconPose = new PoseStack();
             iconPose.mulPose(basePoseStack.last().pose());
             iconPose.translate(iconX, rowY, 0.0F);
 
-            ResonanceDisplayUtil.drawElementIcon(iconPose, type, halfSize, buffers, minecraft);
+            ResonanceDisplayUtil.drawMobElementIcon(iconPose, data.resistance, type, halfSize, buffers, minecraft);
 
             if (data.effect != null) {
                 // Active effect: percentage above, duration below
                 int points = resonancePoints != null ? resonancePoints.getOrDefault(type, 0) : 0;
-                drawResonanceAbove(iconPose, halfSize, points, font, buffers);
-                drawDurationBelow(iconPose, halfSize, entityId, data.effect, font, buffers);
+                drawActiveEffectLabels(iconPose, halfSize, entity.getId(), data.effect, points, font, buffers);
             } else {
                 // No effect: percentage below
                 drawResonanceBelow(iconPose, halfSize, data.points, font, buffers);
@@ -204,56 +203,40 @@ public class EffectRenderUtil {
         }
     }
 
-    private static void drawResonanceAbove(
-            PoseStack poseStack, float halfSize, int points, Font font, MultiBufferSource buffers) {
-        if (points <= 0) return;
-        int percentage = THRESHOLD > 0 ? (points * 100) / THRESHOLD : 0;
-        String text = percentage + "";
-
-        PoseStack textPose = new PoseStack();
-        textPose.mulPose(poseStack.last().pose());
-        textPose.scale(TEXT_SCALE, TEXT_SCALE, 1.0F);
-
-        float tw = font.width(text) * TEXT_SCALE;
-        float th = 9.0F * TEXT_SCALE;
-        float offsetY = -(halfSize + th);
-        float offsetX = halfSize - tw + 2.0F;
-        font.drawInBatch(
-                text,
-                offsetX,
-                offsetY,
-                0xFFFFFFFF,
-                false,
-                textPose.last().pose(),
-                buffers,
-                DisplayMode.NORMAL,
-                0,
-                15728880);
-    }
-
-    private static void drawDurationBelow(
+    private static void drawActiveEffectLabels(
             PoseStack poseStack,
             float halfSize,
             int entityId,
             MobEffectInstance effectInstance,
+            int points,
             Font font,
             MultiBufferSource buffers) {
         int realDuration =
                 ClientEntityEffectsStorage.getRemainingTicks(
                         entityId, effectInstance.getEffect(), effectInstance.getDuration());
         int seconds = realDuration > 0 ? (realDuration + 9) / 20 : 0;
-        String text = seconds > 0 ? seconds + "s" : "--";
+        String digits = Integer.toString(seconds);
+        String text = seconds > 0 ? digits + "s" : "--";
         int color = seconds > WARNING_THRESHOLD_SECONDS ? -1 : 0xFF0000;
 
         PoseStack textPose = new PoseStack();
         textPose.mulPose(poseStack.last().pose());
         textPose.scale(TEXT_SCALE, TEXT_SCALE, 1.0F);
 
-        float tw = font.width(text) * TEXT_SCALE;
+        int durationWidth = font.width(text);
+        float durationX = halfSize + 2.0F - durationWidth * TEXT_SCALE;
         float th = 9.0F * TEXT_SCALE;
+        if (points > 0) {
+            String accumulation = Integer.toString(THRESHOLD > 0 ? (points * 100) / THRESHOLD : 0);
+            // Align 30 over the digits in 12s. Keep the existing layout for single-digit timers.
+            int alignmentWidth = seconds >= 10 ? font.width(digits) : durationWidth;
+            float accumulationX = durationX + alignmentWidth - font.width(accumulation);
+            font.drawInBatch(accumulation, accumulationX, -(halfSize + th), 0xFFFFFFFF, false,
+                    textPose.last().pose(), buffers, DisplayMode.NORMAL, 0, 15728880);
+        }
         font.drawInBatch(
                 text,
-                halfSize - tw + 2.0F,
+                durationX,
                 halfSize - th,
                 color,
                 false,
@@ -304,6 +287,7 @@ public class EffectRenderUtil {
     private static class IconData {
         final MobEffectInstance effect;
         final int points;
+        ElementResistanceManager.Resistance resistance;
 
         IconData(MobEffectInstance effect, Integer points) {
             this.effect = effect;

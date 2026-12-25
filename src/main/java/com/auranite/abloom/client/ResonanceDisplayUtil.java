@@ -1,7 +1,10 @@
 package com.auranite.abloom.client;
 
+import com.auranite.abloom.handler.BuiltinResonance;
 import com.auranite.abloom.registries.CustomElementRegistry;
 import com.auranite.abloom.handler.ElementDamageHandler;
+import com.auranite.abloom.util.ElementResistanceManager;
+import com.auranite.abloom.util.ElementResistanceManager.Resistance;
 import com.auranite.abloom.util.IElementalType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -28,6 +31,14 @@ public class ResonanceDisplayUtil {
     private static final float ICON_SPACING = 2.0F;
     private static final float TEXT_SCALE = 0.5F;
     private static final float ROW_GAP = 4.0F;
+    private static final float MARKER_HEIGHT = 4.5F;
+    private static final float MARKER_HALF_WIDTH = 3.5F;
+    private static final float MARKER_PADDING = 1.5F;
+
+    public static float markedIconStep(Font font) {
+        // Reserve both digits even as the countdown changes from 10s to 9s.
+        return (font.width("00s") + 2 * (MARKER_HALF_WIDTH + MARKER_PADDING)) * TEXT_SCALE;
+    }
 
     /**
      * Renders accumulated resonance points below existing MobEffect icons. Must be called WHILE
@@ -81,8 +92,8 @@ public class ResonanceDisplayUtil {
         int totalRows = (int) Math.ceil((double) visibleCount / maxIconsPerRow);
 
         // Position resonance row BELOW all effect rows + gap
-        float resonanceRowStartY =
-                -(float) (totalRows - 1) * (scaledIconHeight + ICON_SPACING) - ROW_GAP;
+        float rowHeight = scaledIconHeight + ICON_SPACING;
+        float resonanceRowStartY = -(float) (totalRows - 1) * rowHeight - ROW_GAP;
 
         for (int row = 0; row < totalRows; row++) {
             int rowStartIdx = row * maxIconsPerRow;
@@ -92,7 +103,7 @@ public class ResonanceDisplayUtil {
                     (rowEndIdx - rowStartIdx) * scaledIconWidth
                             + Math.max(0, (rowEndIdx - rowStartIdx - 1)) * ICON_SPACING;
             float startX = -rowWidth / 2.0F + scaledIconWidth / 2.0F;
-            float rowY = resonanceRowStartY - (float) row * (scaledIconHeight + ICON_SPACING);
+            float rowY = resonanceRowStartY - (float) row * rowHeight;
 
             for (int i = rowStartIdx; i < rowEndIdx; i++) {
                 IElementalType type = visibleElements.get(i);
@@ -105,12 +116,43 @@ public class ResonanceDisplayUtil {
                 iconPose.translate(iconX, rowY, 0.0F);
 
                 // Draw element icon
-                drawElementIcon(iconPose, type, halfSize, buffers, minecraft);
+                drawMobElementIcon(iconPose, ElementResistanceManager.getTagResistance(entity.getType(), type),
+                        type, halfSize, buffers, minecraft);
 
                 // Draw percentage text
                 drawPercentageText(iconPose, pointsVal, halfSize, font, buffers);
             }
         }
+    }
+
+    public static void drawMobElementIcon(PoseStack poseStack, Resistance resistance, IElementalType type,
+            float halfSize, MultiBufferSource buffers, Minecraft minecraft) {
+        drawElementIcon(poseStack, type, halfSize, buffers, minecraft);
+        if (resistance == Resistance.ZERO) return;
+
+        // Point in the direction of the damage change, level with the lower number.
+        boolean weak = resistance == Resistance.WEAKNESS;
+        float step = weak ? -TEXT_SCALE : TEXT_SCALE;
+        float x = -halfSize + MARKER_HALF_WIDTH * TEXT_SCALE;
+        // Text stays at a fixed scale even when the icon is shrunk in the client settings.
+        if (halfSize < ICON_BASE_SIZE / 2.0F) {
+            x -= (ICON_BASE_SIZE / 2.0F - halfSize) * (1.0F + TEXT_SCALE);
+        }
+        float base = halfSize * TEXT_SCALE - MARKER_HEIGHT * step / 2.0F;
+        var vertices = buffers.getBuffer(RenderType.gui());
+        var matrix = poseStack.last().pose();
+        drawTriangle(vertices, matrix, x, base, step, 0xFF201B29);
+        drawTriangle(vertices, matrix, x, base + step * 0.65F, step * 0.65F,
+                weak ? 0xFF54FF77 : 0xFFFF4848);
+    }
+
+    private static void drawTriangle(VertexConsumer vertices, Matrix4f matrix, float x, float y,
+            float step, int color) {
+        // RenderType.gui uses quads, so the two vertices at the tip coincide.
+        vertices.addVertex(matrix, x - MARKER_HALF_WIDTH * step, y, 0).setColor(color);
+        vertices.addVertex(matrix, x, y + MARKER_HEIGHT * step, 0).setColor(color);
+        vertices.addVertex(matrix, x, y + MARKER_HEIGHT * step, 0).setColor(color);
+        vertices.addVertex(matrix, x + MARKER_HALF_WIDTH * step, y, 0).setColor(color);
     }
 
     public static void drawElementIcon(
@@ -130,6 +172,7 @@ public class ResonanceDisplayUtil {
     /** @deprecated Use {@link ElementIcons#tooltip(IElementalType)} for the actual PNG. */
     @Deprecated
     public static Holder<MobEffect> resolveIcon(IElementalType type) {
+        if (type instanceof com.auranite.abloom.util.ElementType builtin) return BuiltinResonance.effectFor(builtin);
         return CustomElementRegistry.getResonanceDisplayEffect(type).orElse(null);
     }
 
