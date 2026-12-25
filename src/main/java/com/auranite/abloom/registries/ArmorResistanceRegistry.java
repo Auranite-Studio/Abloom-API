@@ -9,19 +9,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class ArmorResistanceRegistry {
 
-    private static final Map<Item, Map<IElementalType, Float>> ARMOR_RESISTANCES =
-            new ConcurrentHashMap<>();
-    private static final Map<ResourceLocation, Map<IElementalType, Float>> ARMOR_RESISTANCES_BY_ID =
-            new ConcurrentHashMap<>();
-    private static final Map<ResourceLocation, Map<IElementalType, Float>>
-            DATAPACK_ARMOR_RESISTANCES = new ConcurrentHashMap<>();
+    private static final ItemDefinitions<Map<IElementalType, Float>> ARMOR = new ItemDefinitions<>();
     private static final Set<ResourceLocation> BUILTIN_REGISTRATIONS = ConcurrentHashMap.newKeySet();
 
     private ArmorResistanceRegistry() {}
@@ -30,26 +24,10 @@ public class ArmorResistanceRegistry {
         if (item == null || resistanceMap == null || resistanceMap.isEmpty()) return;
 
         // Check for duplicates
-        if (ARMOR_RESISTANCES.containsKey(item)) {
-            AbloomMod.LOGGER.warn(
-                    "Armor {} already registered, skipping duplicate registration",
-                    item.getDescriptionId());
-            return;
+        var id = BuiltInRegistries.ITEM.getKey(item);
+        if (ARMOR.registered.putIfAbsent(id, clampResistances(resistanceMap)) != null) {
+            AbloomMod.LOGGER.warn("Armor {} already registered, skipping duplicate registration", id);
         }
-
-        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
-        if (ARMOR_RESISTANCES_BY_ID.containsKey(itemId)) {
-            AbloomMod.LOGGER.warn(
-                    "Armor {} already registered by ID, skipping duplicate registration", itemId);
-            return;
-        }
-
-        Map<IElementalType, Float> clampedMap = clampResistances(resistanceMap);
-
-        ARMOR_RESISTANCES.put(item, clampedMap);
-        ARMOR_RESISTANCES_BY_ID.put(itemId, clampedMap);
-        AbloomMod.LOGGER.debug(
-                "Registered armor resistance: {} → {}", item.getDescriptionId(), clampedMap);
     }
 
     public static void registerArmor(Item item, IElementalType type, float resistance) {
@@ -63,34 +41,23 @@ public class ArmorResistanceRegistry {
         if (itemLocation == null || resistanceMap == null || resistanceMap.isEmpty()) return;
 
         // Check for conflicts
-        if (BUILTIN_REGISTRATIONS.contains(itemLocation)) {
-            AbloomMod.LOGGER.warn("Duplicate builtin registration for {}: skipping", itemLocation);
-            return;
-        }
-
-        Map<IElementalType, Float> clampedMap = clampResistances(resistanceMap);
-
-        // Try to get the item from registry
-        var optionalItem = BuiltInRegistries.ITEM.getOptional(itemLocation);
-        if (optionalItem.isPresent()) {
-            Item item = optionalItem.get();
-            registerArmor(item, clampedMap);
-            BUILTIN_REGISTRATIONS.add(itemLocation);
-            ARMOR_RESISTANCES_BY_ID.put(itemLocation, clampedMap);
-            AbloomMod.LOGGER.info(
-                    "Registered builtin armor resistance: {} → {}", itemLocation, clampedMap);
-        } else {
-            AbloomMod.LOGGER.warn("Item not found for builtin registration: {}", itemLocation);
+        if (!BuiltInRegistries.ITEM.containsKey(itemLocation)) {
+            AbloomMod.LOGGER.warn("Unknown builtin armor {}", itemLocation);
+        } else if (BUILTIN_REGISTRATIONS.add(itemLocation)) {
+            ARMOR.registered.putIfAbsent(itemLocation, clampResistances(resistanceMap));
         }
     }
 
-    /**
-     * Registers armor values from the active datapack set, replacing the previous reload's value.
-     */
+    public static void replaceDatapackArmor(Map<ResourceLocation, Map<IElementalType, Float>> values) {
+        Map<ResourceLocation, Map<IElementalType, Float>> result = new HashMap<>();
+        values.forEach((id, data) -> result.put(id, clampResistances(data)));
+        ARMOR.replace(result);
+    }
+
     public static void registerDatapackArmor(
             ResourceLocation itemLocation, Map<IElementalType, Float> resistanceMap) {
         if (itemLocation == null || resistanceMap == null || resistanceMap.isEmpty()) return;
-        DATAPACK_ARMOR_RESISTANCES.put(itemLocation, Map.copyOf(clampResistances(resistanceMap)));
+        ARMOR.datapack().put(itemLocation, clampResistances(resistanceMap));
     }
 
     private static Map<IElementalType, Float> clampResistances(
@@ -101,28 +68,21 @@ public class ArmorResistanceRegistry {
                 clampedMap.put(entry.getKey(), Math.max(-0.99f, Math.min(0.99f, entry.getValue())));
             }
         }
-        return clampedMap;
+        return Map.copyOf(clampedMap);
     }
 
     public static void clearDatapackRegistrations() {
-        DATAPACK_ARMOR_RESISTANCES.clear();
+        ARMOR.replace(Map.of());
     }
 
     public static Map<IElementalType, Float> getResistances(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return Map.of();
-        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        Map<IElementalType, Float> datapackValues = DATAPACK_ARMOR_RESISTANCES.get(itemId);
-        return datapackValues != null
-                ? datapackValues
-                : ARMOR_RESISTANCES.getOrDefault(stack.getItem(), Map.of());
+        return getResistancesById(BuiltInRegistries.ITEM.getKey(stack.getItem()));
     }
 
     public static Map<IElementalType, Float> getResistancesById(ResourceLocation itemLocation) {
-        if (itemLocation == null) return Map.of();
-        Map<IElementalType, Float> datapackValues = DATAPACK_ARMOR_RESISTANCES.get(itemLocation);
-        return datapackValues != null
-                ? datapackValues
-                : ARMOR_RESISTANCES_BY_ID.getOrDefault(itemLocation, Map.of());
+        var data = ARMOR.get(itemLocation);
+        return data == null ? Map.of() : data;
     }
 
     public static float getResistance(ItemStack stack, IElementalType type) {
@@ -133,7 +93,7 @@ public class ArmorResistanceRegistry {
 
     public static boolean isBuiltinRegistered(ResourceLocation itemLocation) {
         return BUILTIN_REGISTRATIONS.contains(itemLocation)
-                || DATAPACK_ARMOR_RESISTANCES.containsKey(itemLocation);
+                || ARMOR.datapack().containsKey(itemLocation);
     }
 
     public static boolean hasResistances(ItemStack stack) {
@@ -142,23 +102,16 @@ public class ArmorResistanceRegistry {
     }
 
     public static void clear() {
-        ARMOR_RESISTANCES.clear();
-        ARMOR_RESISTANCES_BY_ID.clear();
+        ARMOR.registered.clear();
         BUILTIN_REGISTRATIONS.clear();
         clearDatapackRegistrations();
     }
 
     public static int getRegisteredCount() {
-        Set<ResourceLocation> ids = new HashSet<>(ARMOR_RESISTANCES_BY_ID.keySet());
-        ids.addAll(DATAPACK_ARMOR_RESISTANCES.keySet());
-        return ids.size();
+        return ARMOR.snapshot().size();
     }
 
-    /** Get all registered armor resistances by item location */
     public static Map<ResourceLocation, Map<IElementalType, Float>> getAllRegisteredResistances() {
-        Map<ResourceLocation, Map<IElementalType, Float>> result =
-                new HashMap<>(ARMOR_RESISTANCES_BY_ID);
-        result.putAll(DATAPACK_ARMOR_RESISTANCES);
-        return result;
+        return ARMOR.snapshot();
     }
 }

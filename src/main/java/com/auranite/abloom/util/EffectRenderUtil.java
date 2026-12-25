@@ -1,7 +1,9 @@
 package com.auranite.abloom.util;
 
 import com.auranite.abloom.config.AbloomConfig;
-import com.auranite.abloom.init.AbloomModEffects;
+import com.auranite.abloom.handler.BuiltinResonance;
+import com.auranite.abloom.client.ResonanceDisplayUtil;
+import com.auranite.abloom.registries.CustomElementRegistry;
 import com.auranite.abloom.network.ClientEntityEffectsStorage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -15,7 +17,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Holder;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
@@ -38,7 +40,7 @@ public class EffectRenderUtil {
     private static final float BACKGROUND_OPACITY = 0.25F;
     private static final float TEXT_SCALE = 0.5F;
     private static final int WARNING_THRESHOLD_SECONDS = 5;
-    private static final int THRESHOLD = 100;
+    private static final int THRESHOLD = com.auranite.abloom.handler.ElementDamageHandler.getThreshold();
 
     public static void renderAllMobEffects(
             Entity entity,
@@ -136,68 +138,28 @@ public class EffectRenderUtil {
             List<MobEffectInstance> effects, Map<IElementalType, Integer> resonancePoints) {
         Map<IElementalType, IconData> map = new HashMap<>();
 
-        // Active effects (built-in)
-        for (MobEffectInstance effect : effects) {
-            IElementalType type = getElementTypeForEffect(effect.getEffect());
-            if (type != null && isDisplayEffect(effect.getEffect())) {
-                map.put(type, new IconData(effect, null));
+        Map<ResourceLocation, MobEffectInstance> active = new HashMap<>();
+        for (var effect : effects) {
+            var holder = effect.getEffect();
+            var type = BuiltinResonance.typeFor(holder);
+            if (type != null && isDisplayEffect(holder)) map.put(type, new IconData(effect, null));
+            holder.unwrapKey().ifPresent(key -> active.put(key.location(), effect));
+        }
+        if (!active.isEmpty()) {
+            for (var name : ElementType.getCustomTypeNames()) {
+                ElementType.getCustomTypeByName(name).ifPresent(type ->
+                        CustomElementRegistry.getResonanceEffectConfig(type)
+                                .map(config -> active.get(config.effect()))
+                                .ifPresent(effect -> map.put(type, new IconData(effect, null))));
             }
         }
-
-        // Active effects (custom) — match by resonanceEffect.effect()
-        for (String customName : com.auranite.abloom.util.ElementType.getCustomTypeNames()) {
-            IElementalType custom =
-                    com.auranite.abloom.util.ElementType.getCustomTypeByName(customName)
-                            .orElse(null);
-            if (custom != null && !map.containsKey(custom)) {
-                var resonanceEffectOpt =
-                        com.auranite.abloom.registries.CustomElementRegistry
-                                .getResonanceEffectConfig(custom);
-                if (resonanceEffectOpt.isPresent()) {
-                    var resonanceEffect = resonanceEffectOpt.get();
-                    for (MobEffectInstance effect : effects) {
-                        String effectPath =
-                                effect.getEffect()
-                                        .unwrap()
-                                        .left()
-                                        .map(key -> key.location().getPath())
-                                        .orElse("");
-                        String targetPath = resonanceEffect.effect().getPath();
-                        if (effectPath.equals(targetPath)) {
-                            map.put(custom, new IconData(effect, null));
-                            break;
-                        }
-                    }
+        if (resonancePoints != null) {
+            resonancePoints.forEach((type, points) -> {
+                if (points > 0 && (!type.isCustom() || ElementType.hasCustomType(type.name()))) {
+                    map.putIfAbsent(type, new IconData(null, points));
                 }
-            }
+            });
         }
-
-        // Resonance only (no active effect)
-        if (resonancePoints != null && !resonancePoints.isEmpty()) {
-            // Built-in types first
-            for (com.auranite.abloom.util.ElementType type :
-                    com.auranite.abloom.util.ElementType.values()) {
-                if (!map.containsKey(type)) {
-                    int points = resonancePoints.getOrDefault(type, 0);
-                    if (points > 0) {
-                        map.put(type, new IconData(null, points));
-                    }
-                }
-            }
-            // Custom types
-            for (String customName : com.auranite.abloom.util.ElementType.getCustomTypeNames()) {
-                IElementalType custom =
-                        com.auranite.abloom.util.ElementType.getCustomTypeByName(customName)
-                                .orElse(null);
-                if (custom != null && !map.containsKey(custom)) {
-                    int points = resonancePoints.getOrDefault(custom, 0);
-                    if (points > 0) {
-                        map.put(custom, new IconData(null, points));
-                    }
-                }
-            }
-        }
-
         return map;
     }
 
@@ -266,8 +228,7 @@ public class EffectRenderUtil {
             PoseStack poseStack,
             TextureAtlasSprite sprite,
             float halfSize,
-            MultiBufferSource buffers)
-            throws Exception {
+            MultiBufferSource buffers) {
         // Match the depth test and lighting of the labels drawn with DisplayMode.NORMAL.
         VertexConsumer buffer = buffers.getBuffer(RenderType.text(sprite.atlasLocation()));
         Matrix4f matrix = poseStack.last().pose();
@@ -289,33 +250,6 @@ public class EffectRenderUtil {
                 .setColor(1.0F, 1.0F, 1.0F, 1.0F)
                 .setUv(u1, v0)
                 .setUv2(240, 240);
-    }
-
-    private static void drawFallbackText(
-            PoseStack poseStack, Font font, MultiBufferSource buffers, String text) {
-        float width = font.width(text);
-        font.drawInBatch(
-                text,
-                -width / 2.0F,
-                0.0F,
-                Float.floatToIntBits(BACKGROUND_OPACITY) << 24,
-                false,
-                poseStack.last().pose(),
-                buffers,
-                DisplayMode.SEE_THROUGH,
-                0,
-                15728880);
-        font.drawInBatch(
-                text,
-                -width / 2.0F,
-                0.0F,
-                0xFF0000,
-                false,
-                poseStack.last().pose(),
-                buffers,
-                DisplayMode.SEE_THROUGH,
-                0,
-                15728880);
     }
 
     private static void drawResonanceAbove(
@@ -384,87 +318,12 @@ public class EffectRenderUtil {
             float halfSize,
             MultiBufferSource buffers,
             Minecraft minecraft) {
-        // Priority 1: Built-in auto-generated resonance display effect (e.g., wind_resonance)
-        if (!type.isCustom()) {
-            var displayEffectOpt =
-                    com.auranite.abloom.registries.CustomElementRegistry
-                            .getBuiltInResonanceDisplayEffect(
-                                    (com.auranite.abloom.util.ElementType) type);
-            if (displayEffectOpt.isPresent()) {
-                TextureAtlasSprite sprite =
-                        minecraft.getMobEffectTextures().get(displayEffectOpt.get());
-                if (sprite != null) {
-                    try {
-                        drawSprite(poseStack, sprite, halfSize, buffers);
-                        return;
-                    } catch (Exception e) {
-                        // Fall through to next priority
-                    }
-                }
-            }
-        }
-
-        // Priority 2: Custom resonance_display_effect from JSON
-        if (type.isCustom()) {
-            var displayEffectOpt =
-                    com.auranite.abloom.registries.CustomElementRegistry.getResonanceDisplayEffect(
-                            type);
-            if (displayEffectOpt.isPresent()) {
-                TextureAtlasSprite sprite =
-                        minecraft.getMobEffectTextures().get(displayEffectOpt.get());
-                if (sprite != null) {
-                    try {
-                        drawSprite(poseStack, sprite, halfSize, buffers);
-                        return;
-                    } catch (Exception e) {
-                        // Fall through to next priority
-                    }
-                }
-            }
-        }
-
-        // Priority 3: Existing effect mapping (fallback)
-        if (!type.isCustom()) {
-            // Built-in types: use hardcoded effect mapping
-            Holder<MobEffect> effectHolder =
-                    getEffectHolderForElementType((com.auranite.abloom.util.ElementType) type);
-            if (effectHolder != null) {
-                TextureAtlasSprite sprite = minecraft.getMobEffectTextures().get(effectHolder);
-                if (sprite != null) {
-                    try {
-                        drawSprite(poseStack, sprite, halfSize, buffers);
-                        return;
-                    } catch (Exception e) {
-                        // Fall through to colored square
-                    }
-                }
-            }
-        } else {
-            // Custom types: use resonanceEffect.effect() from CustomElementRegistry
-            var resonanceEffectOpt =
-                    com.auranite.abloom.registries.CustomElementRegistry.getResonanceEffectConfig(
-                            type);
-            if (resonanceEffectOpt.isPresent()) {
-                var resonanceEffect = resonanceEffectOpt.get();
-                try {
-                    var effectRegistry = BuiltInRegistries.MOB_EFFECT;
-                    var effect = effectRegistry.getOptional(resonanceEffect.effect());
-                    if (effect.isPresent()) {
-                        Holder<MobEffect> effectHolder = effectRegistry.wrapAsHolder(effect.get());
-                        TextureAtlasSprite sprite =
-                                minecraft.getMobEffectTextures().get(effectHolder);
-                        if (sprite != null) {
-                            try {
-                                drawSprite(poseStack, sprite, halfSize, buffers);
-                                return;
-                            } catch (Exception e) {
-                                // Fall through to colored square
-                            }
-                        }
-                    }
-                } catch (Exception e) {
-                    // Fall through to colored square
-                }
+        var holder = ResonanceDisplayUtil.resolveIcon(type);
+        if (holder != null) {
+            var sprite = minecraft.getMobEffectTextures().get(holder);
+            if (sprite != null) {
+                drawSprite(poseStack, sprite, halfSize, buffers);
+                return;
             }
         }
         // Fallback: colored square
@@ -505,52 +364,6 @@ public class EffectRenderUtil {
                 DisplayMode.NORMAL,
                 0,
                 15728880);
-    }
-
-    private static IElementalType getElementTypeForEffect(Holder<MobEffect> effectHolder) {
-        String effectName =
-                effectHolder.unwrap().left().map(key -> key.location().getPath()).orElse("");
-
-        return switch (effectName) {
-            case "burn" -> com.auranite.abloom.util.ElementType.FIRE;
-            case "freeze" -> com.auranite.abloom.util.ElementType.ICE;
-            case "shock" -> com.auranite.abloom.util.ElementType.ELECTRIC;
-            case "bloom" -> com.auranite.abloom.util.ElementType.NATURAL;
-            case "overload" -> com.auranite.abloom.util.ElementType.ENERGY;
-            case "wetness" -> com.auranite.abloom.util.ElementType.WATER;
-            case "stun" -> com.auranite.abloom.util.ElementType.EARTH;
-            case "rupture" -> com.auranite.abloom.util.ElementType.PHYSICAL;
-            case "break" -> com.auranite.abloom.util.ElementType.QUANTUM;
-            case "windswept" -> com.auranite.abloom.util.ElementType.WIND;
-            case "corruption" -> com.auranite.abloom.util.ElementType.ETHER;
-            case "dispersion" -> com.auranite.abloom.util.ElementType.LIGHT;
-            case "eclipse" -> com.auranite.abloom.util.ElementType.SHADOW;
-            case "prism" -> com.auranite.abloom.util.ElementType.PRISMATIC;
-            default -> null;
-        };
-    }
-
-    private static Holder<MobEffect> getEffectHolderForElementType(
-            com.auranite.abloom.util.ElementType type) {
-        net.minecraft.world.effect.MobEffect effect =
-                switch (type) {
-                    case FIRE -> AbloomModEffects.BURN.value();
-                    case ICE -> AbloomModEffects.FREEZE.value();
-                    case ELECTRIC -> AbloomModEffects.SHOCK.value();
-                    case NATURAL -> AbloomModEffects.BLOOM.value();
-                    case ENERGY -> AbloomModEffects.OVERLOAD.value();
-                    case WATER -> AbloomModEffects.WETNESS.value();
-                    case EARTH -> AbloomModEffects.STUN.value();
-                    case QUANTUM -> AbloomModEffects.BREAK.value();
-                    case ETHER -> AbloomModEffects.CORRUPTION.value();
-                    case LIGHT -> AbloomModEffects.DISPERSION.value();
-                    case SHADOW -> AbloomModEffects.ECLIPSE.value();
-                    case WIND -> AbloomModEffects.WINDSWEPT.value();
-                    case PHYSICAL -> AbloomModEffects.RUPTURE.value();
-                    case PRISMATIC -> AbloomModEffects.PRISM.value();
-                };
-        if (effect == null) return null;
-        return net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect);
     }
 
     public static float getVerticalOffset(Entity entity, PoseStack poseStack) {

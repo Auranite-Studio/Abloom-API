@@ -77,18 +77,7 @@ public class DamageModificationManager {
     public static float processHighPriorityDamage(
             LivingEntity target, DamageSource source, float baseDamage, float currentDamage) {
 
-        for (DamageModifierWrapper wrapper : MODIFIERS) {
-            // Only process modifiers with priority > 0 (before Abloom)
-            if (wrapper.priority > 0) {
-                try {
-                    currentDamage = wrapper.modifyDamage(target, source, baseDamage, currentDamage);
-                } catch (Exception e) {
-                    AbloomMod.LOGGER.error("Error in high-priority damage modifier callback", e);
-                }
-            }
-        }
-
-        return currentDamage;
+        return apply(target, source, baseDamage, currentDamage, true);
     }
 
     /**
@@ -111,20 +100,20 @@ public class DamageModificationManager {
      */
     public static float processLowPriorityDamage(
             LivingEntity target, DamageSource source, float baseDamage, float currentDamage) {
-        float finalDamage = currentDamage;
+        return apply(target, source, baseDamage, currentDamage, false);
+    }
 
-        for (DamageModifierWrapper wrapper : MODIFIERS) {
-            // Only process modifiers with priority <= 0 (after Abloom)
-            if (wrapper.priority <= 0) {
-                try {
-                    finalDamage = wrapper.modifyDamage(target, source, baseDamage, finalDamage);
-                } catch (Exception e) {
-                    AbloomMod.LOGGER.error("Error in low-priority damage modifier callback", e);
-                }
+    private static float apply(LivingEntity target, DamageSource source, float original,
+            float current, boolean beforeAbloom) {
+        for (var entry : MODIFIERS) {
+            if ((entry.priority() > 0) != beforeAbloom) continue;
+            try {
+                current = entry.modifier().modifyDamage(target, source, original, current);
+            } catch (Exception e) {
+                AbloomMod.LOGGER.error("Damage modifier failed at priority {}", entry.priority(), e);
             }
         }
-
-        return finalDamage;
+        return current;
     }
 
     /**
@@ -136,23 +125,15 @@ public class DamageModificationManager {
         return MODIFIERS.size();
     }
 
+    /** Remove registrations of this callback without disturbing other integrations. */
+    public static boolean unregisterModifier(DamageModifier modifier) {
+        return MODIFIERS.removeIf(entry -> entry.modifier() == modifier);
+    }
+
     /** Clears all registered modifiers. */
     public static void clearAllModifiers() {
         MODIFIERS.clear();
     }
 
-    private static class DamageModifierWrapper {
-        final DamageModifier modifier;
-        final int priority;
-
-        DamageModifierWrapper(DamageModifier modifier, int priority) {
-            this.modifier = modifier;
-            this.priority = priority;
-        }
-
-        float modifyDamage(
-                LivingEntity target, DamageSource source, float baseDamage, float currentDamage) {
-            return modifier.modifyDamage(target, source, baseDamage, currentDamage);
-        }
-    }
+    private record DamageModifierWrapper(DamageModifier modifier, int priority) {}
 }

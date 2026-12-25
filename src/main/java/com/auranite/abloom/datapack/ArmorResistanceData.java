@@ -46,7 +46,7 @@ public class ArmorResistanceData {
             JsonObject resistancesObj = GsonHelper.getAsJsonObject(json, "resistances");
             for (String key : resistancesObj.keySet()) {
                 Optional<? extends IElementalType> elementType =
-                        IElementalType.byName(key.toUpperCase());
+                        IElementalType.byName(key.toUpperCase(java.util.Locale.ROOT));
                 if (elementType.isPresent()) {
                     float value = GsonHelper.getAsFloat(resistancesObj, key);
                     resistances.put(elementType.get(), value);

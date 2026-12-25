@@ -39,13 +39,9 @@ public class FreezeEffect extends MobEffect {
             entity.setTicksFrozen(Math.min(currentFrozen + 3 + amplifier, required));
         }
 
-        if (entity.isFullyFrozen()) {
-            if (remainingDuration % 20 == 0) {
-                float damage = 3.0f;
-                entity.setDeltaMovement(entity.getDeltaMovement().multiply(0.85, 1.0, 0.85));
-                ElementDamageHandler.dealElementDamage(
-                        entity, ElementType.ICE, damage, 0, null, true);
-            }
+        if (entity.isFullyFrozen() && remainingDuration % 20 == 0) {
+            entity.setDeltaMovement(entity.getDeltaMovement().multiply(0.85, 1.0, 0.85));
+            ElementDamageHandler.dealElementDamage(entity, ElementType.ICE, 3f, 0, null, true);
         }
 
         return true;

@@ -10,8 +10,6 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -34,6 +32,25 @@ public record SyncResonanceAccumulationMessage(int entityId, Map<IElementalType,
                     StreamCodec.ofMember(
                             SyncResonanceAccumulationMessage::encode,
                             SyncResonanceAccumulationMessage::new);
+
+    public SyncResonanceAccumulationMessage {
+        if (points.size() > MAX_SYNCED_ELEMENTS) {
+            var visible = new HashMap<IElementalType, Integer>();
+            points.entrySet().stream().sorted(Map.Entry.<IElementalType, Integer>comparingByValue().reversed()
+                    .thenComparing(entry -> entry.getKey().name())).limit(MAX_SYNCED_ELEMENTS)
+                    .forEach(entry -> visible.put(entry.getKey(), entry.getValue()));
+            points = visible;
+        }
+        points = Map.copyOf(points);
+    }
+
+    public static SyncResonanceAccumulationMessage snapshot(LivingEntity entity) {
+        var points = new HashMap<IElementalType, Integer>();
+        AbloomModAttachments.getAccumulator(entity).forEach((type, count) -> {
+            if (count > 0) points.put(type, count);
+        });
+        return new SyncResonanceAccumulationMessage(entity.getId(), points);
+    }
 
     public SyncResonanceAccumulationMessage(FriendlyByteBuf buf) {
         this(buf.readInt(), readPoints(buf));
@@ -66,23 +83,12 @@ public record SyncResonanceAccumulationMessage(int entityId, Map<IElementalType,
     }
 
     public void handle(IPayloadContext ctx) {
-        ctx.enqueueWork(
-                () -> {
-                    Player player = ctx.player();
-                    if (player != null) {
-                        Level level = player.level();
-                        var entity = level.getEntity(this.entityId);
-                        if (entity != null) {
-                            if (this.points.isEmpty()) {
-                                ClientResonanceAccumulationStorage.removeEntityAccumulation(
-                                        this.entityId);
-                            } else {
-                                ClientResonanceAccumulationStorage.updateEntityAccumulation(
-                                        this.entityId, this.points);
-                            }
-                        }
-                    }
-                });
+        ctx.enqueueWork(() -> {
+            var player = ctx.player();
+            if (player != null && player.level().getEntity(entityId) instanceof LivingEntity) {
+                ClientResonanceAccumulationStorage.updateEntityAccumulation(entityId, points);
+            }
+        });
     }
 
     @Override
@@ -92,26 +98,9 @@ public record SyncResonanceAccumulationMessage(int entityId, Map<IElementalType,
 
     @SubscribeEvent
     public static void onPlayerStartTracking(PlayerEvent.StartTracking event) {
-        if (!event.getEntity().level().isClientSide()
-                && event.getTarget() instanceof LivingEntity
-                && event.getEntity() instanceof ServerPlayer) {
-            ServerPlayer player = (ServerPlayer) event.getEntity();
-            LivingEntity targetEntity = (LivingEntity) event.getTarget();
-            Map<IElementalType, Integer> accumulator =
-                    AbloomModAttachments.getAccumulator(targetEntity);
-
-            Map<IElementalType, Integer> nonZeroPoints = new HashMap<>();
-            for (Map.Entry<IElementalType, Integer> entry : accumulator.entrySet()) {
-                if (entry.getValue() > 0) {
-                    nonZeroPoints.put(entry.getKey(), entry.getValue());
-                }
-            }
-
-            if (!nonZeroPoints.isEmpty()) {
-                PacketDistributor.sendToPlayer(
-                        player,
-                        new SyncResonanceAccumulationMessage(targetEntity.getId(), nonZeroPoints));
-            }
+        if (event.getEntity() instanceof ServerPlayer player && event.getTarget() instanceof LivingEntity target) {
+            var message = snapshot(target);
+            if (!message.points().isEmpty()) PacketDistributor.sendToPlayer(player, message);
         }
     }
 }

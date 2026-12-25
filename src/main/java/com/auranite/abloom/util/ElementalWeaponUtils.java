@@ -40,33 +40,9 @@ public class ElementalWeaponUtils {
      */
     public static void registerItem(
             Item vanillaItem, IElementalType type, float accumulationMultiplier) {
-        if (vanillaItem == null || type == null) return;
-
-        // Check if already registered via datapack
-        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(vanillaItem);
-        if (ElementalWeaponRegistry.isBuiltinRegistered(itemId)) {
-            AbloomMod.LOGGER.debug(
-                    "Item {} already registered via datapack, skipping code registration", itemId);
-            return;
-        }
-
-        ElementalWeaponRegistry.registerWeapon(
-                vanillaItem, type, Math.max(0f, accumulationMultiplier));
-        AbloomMod.LOGGER.info(
-                "Registered item {} as {} elemental (accum x{})",
-                itemId,
-                type.getDisplayName(),
-                accumulationMultiplier);
+        ElementalWeaponRegistry.registerWeapon(vanillaItem, type, accumulationMultiplier);
     }
 
-    /**
-     * Registers an item by its resource location string with default accumulation multiplier.
-     *
-     * @param modId the mod ID
-     * @param itemName the item name
-     * @param type the elemental type
-     * @return true if registration succeeded, false if item not found
-     */
     public static boolean registerItemById(String modId, String itemName, IElementalType type) {
         return registerItemById(modId, itemName, type, 1.0f);
     }
@@ -121,30 +97,10 @@ public class ElementalWeaponUtils {
     @SafeVarargs
     public static void registerMultiple(
             IElementalType type, float accumulationMultiplier, Item... items) {
-        if (items == null || items.length == 0) return;
-        int registered = 0;
-        for (Item item : items) {
-            if (item != null) {
-                ElementalWeaponRegistry.registerWeapon(
-                        item, type, Math.max(0f, accumulationMultiplier));
-                registered++;
-            }
-        }
-        if (registered > 0) {
-            AbloomMod.LOGGER.info(
-                    "Registered {} items as {} elemental (accum x{})",
-                    registered,
-                    type.getDisplayName(),
-                    accumulationMultiplier);
-        }
+        if (items == null) return;
+        for (Item item : items) registerItem(item, type, accumulationMultiplier);
     }
 
-    /**
-     * Checks if an item stack is elemental.
-     *
-     * @param stack the item stack
-     * @return true if the item has an elemental type (including multi-stage)
-     */
     public static boolean isElemental(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
         return ElementalWeaponComponent.hasElement(stack)
@@ -190,28 +146,10 @@ public class ElementalWeaponUtils {
     public static float getAccumulationMultiplier(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return 1.0f;
 
-        float componentAccum = ElementalWeaponComponent.getAccumMultiplier(stack);
-        if (componentAccum != 1.0f) {
-            return componentAccum;
-        }
-
-        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
-
-        // If multi-stage, return total accumulation
-        if (ElementalWeaponRegistry.hasStages(itemId)) {
-            return ElementalWeaponRegistry.getTotalAccumulationMultiplier(itemId);
-        }
-
-        float registryAccum = ElementalWeaponRegistry.getAccumulationMultiplier(stack);
-        return registryAccum != 1.0f ? registryAccum : 1.0f;
+        float points = ElementalWeaponComponent.getAccumMultiplier(stack);
+        return points != 1f ? points : ElementalWeaponRegistry.getAccumulationMultiplier(stack);
     }
 
-    /**
-     * Gets the critical hit chance of an item stack (sum of component and registry values).
-     *
-     * @param stack the item stack
-     * @return the total crit chance (0.0f to 1.0f)
-     */
     public static float getCritChance(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return 0.0f;
         return ElementalWeaponRegistry.getCritChance(stack)

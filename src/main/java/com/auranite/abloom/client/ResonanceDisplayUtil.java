@@ -4,7 +4,7 @@ import com.auranite.abloom.AbloomMod;
 import com.auranite.abloom.registries.CustomElementRegistry;
 import com.auranite.abloom.util.ElementType;
 import com.auranite.abloom.handler.ElementDamageHandler;
-import com.auranite.abloom.init.AbloomModEffects;
+import com.auranite.abloom.handler.BuiltinResonance;
 import com.auranite.abloom.util.IElementalType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -28,7 +28,7 @@ import java.util.Map;
 
 public class ResonanceDisplayUtil {
 
-    private static final int THRESHOLD = 100;
+    private static final int THRESHOLD = ElementDamageHandler.getThreshold();
     private static final float ICON_BASE_SIZE = 10.0F;
     private static final float ICON_SPACING = 2.0F;
     private static final float TEXT_SCALE = 0.5F;
@@ -163,39 +163,16 @@ public class ResonanceDisplayUtil {
 
     private static long nextIconWarning;
 
-    private static Holder<MobEffect> resolveIcon(IElementalType type) {
+    public static Holder<MobEffect> resolveIcon(IElementalType type) {
         if (type instanceof ElementType builtin) {
             return CustomElementRegistry.getBuiltInResonanceDisplayEffect(builtin)
-                    .orElseGet(() -> getEffectForElementType(builtin));
+                    .orElseGet(() -> BuiltinResonance.effectFor(builtin));
         }
         return CustomElementRegistry.getResonanceDisplayEffect(type)
                 .or(() -> CustomElementRegistry.getResonanceEffectConfig(type)
                         .flatMap(config -> BuiltInRegistries.MOB_EFFECT.getOptional(config.effect()))
                         .map(BuiltInRegistries.MOB_EFFECT::wrapAsHolder))
                 .orElse(null);
-    }
-
-    private static Holder<MobEffect> getEffectForElementType(
-            com.auranite.abloom.util.ElementType type) {
-        MobEffect effect =
-                switch (type) {
-                    case FIRE -> AbloomModEffects.BURN.value();
-                    case ICE -> AbloomModEffects.FREEZE.value();
-                    case ELECTRIC -> AbloomModEffects.SHOCK.value();
-                    case NATURAL -> AbloomModEffects.BLOOM.value();
-                    case ENERGY -> AbloomModEffects.OVERLOAD.value();
-                    case WATER -> AbloomModEffects.WETNESS.value();
-                    case EARTH -> AbloomModEffects.STUN.value();
-                    case QUANTUM -> AbloomModEffects.BREAK.value();
-                    case ETHER -> AbloomModEffects.CORRUPTION.value();
-                    case LIGHT -> AbloomModEffects.DISPERSION.value();
-                    case SHADOW -> AbloomModEffects.ECLIPSE.value();
-                    case WIND -> AbloomModEffects.WINDSWEPT.value();
-                    case PHYSICAL -> AbloomModEffects.RUPTURE.value();
-                    case PRISMATIC -> AbloomModEffects.PRISM.value();
-                };
-        if (effect == null) return null;
-        return BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect);
     }
 
     private static void drawSprite(

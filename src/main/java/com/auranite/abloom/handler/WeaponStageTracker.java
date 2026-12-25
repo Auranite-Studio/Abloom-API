@@ -1,12 +1,9 @@
 package com.auranite.abloom.handler;
 
-import com.auranite.abloom.registries.ElementalProjectileRegistry;
 import com.auranite.abloom.registries.ElementalWeaponRegistry;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 
 import java.util.Map;
@@ -35,16 +32,10 @@ public final class WeaponStageTracker {
     private WeaponStageTracker() {}
 
     static ElementalWeaponRegistry.StageData nextStage(
-            LivingEntity attacker, LivingEntity target, DamageSource source) {
-        Entity directEntity = source.getDirectEntity();
-        if (attacker == null
-                || (directEntity != null
-                        && ElementalProjectileRegistry.isElementalProjectile(directEntity))) {
-            return null;
-        }
+            LivingEntity attacker, LivingEntity target) {
+        if (attacker == null) return null;
         ResourceLocation weaponId =
                 BuiltInRegistries.ITEM.getKey(attacker.getMainHandItem().getItem());
-        if (!ElementalWeaponRegistry.hasStages(weaponId)) return null;
         var stages = ElementalWeaponRegistry.getStages(weaponId);
         if (stages.isEmpty()) return null;
 

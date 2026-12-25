@@ -104,6 +104,10 @@ public class TextParticle extends Particle {
         VISIBLE_TEXT.add(this);
     }
 
+    static void clearVisible() {
+        VISIBLE_TEXT.clear();
+    }
+
     static void renderVisible(Camera camera, float tickDelta, Matrix4f modelView) {
         try {
             for (TextParticle particle : VISIBLE_TEXT) {

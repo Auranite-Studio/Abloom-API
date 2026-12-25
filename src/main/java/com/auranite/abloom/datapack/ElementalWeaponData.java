@@ -2,7 +2,6 @@ package com.auranite.abloom.datapack;
 
 import com.auranite.abloom.AbloomMod;
 import com.auranite.abloom.util.IElementalType;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
@@ -10,7 +9,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.GsonHelper;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -82,10 +80,8 @@ public class ElementalWeaponData {
             return stageElement;
         }
 
-        @SuppressWarnings("unchecked")
         public Optional<IElementalType> getStageElementType() {
-            return (Optional<IElementalType>)
-                    (Optional<? extends IElementalType>) IElementalType.byName(stageElement);
+            return IElementalType.byName(stageElement).map(type -> type);
         }
 
         public float getAccumulationMultiplier() {
@@ -126,7 +122,7 @@ public class ElementalWeaponData {
                 critChance,
                 critDamage,
                 resonanceFrequency,
-                Collections.emptyList());
+                List.of());
     }
 
     public ElementalWeaponData(
@@ -153,7 +149,7 @@ public class ElementalWeaponData {
         this.critChance = critChance;
         this.critDamage = critDamage;
         this.resonanceFrequency = resonanceFrequency;
-        this.stages = stages;
+        this.stages = List.copyOf(stages);
     }
 
     public String getItem() {
@@ -164,14 +160,9 @@ public class ElementalWeaponData {
         return baseElement;
     }
 
-    @SuppressWarnings("unchecked")
     public Optional<IElementalType> getBaseElementType() {
-        if (baseElement == null || baseElement.isEmpty()) {
-            return Optional.empty();
-        }
-        return (Optional<IElementalType>)
-                (Optional<? extends IElementalType>)
-                        IElementalType.byName(baseElement.toUpperCase());
+        if (baseElement == null || baseElement.isEmpty()) return Optional.empty();
+        return IElementalType.byName(baseElement.toUpperCase(java.util.Locale.ROOT)).map(type -> type);
     }
 
     public float getAccumulationMultiplier() {
@@ -212,7 +203,7 @@ public class ElementalWeaponData {
     }
 
     public List<WeaponStage> getStages() {
-        return Collections.unmodifiableList(stages);
+        return stages;
     }
 
     public WeaponStage getCurrentStage() {
@@ -241,167 +232,42 @@ public class ElementalWeaponData {
     public static ElementalWeaponData fromJson(JsonObject json) {
         String item = GsonHelper.getAsString(json, "item");
 
-        // base_element can be on top level OR inside stages object
-        String baseElement = null;
-        if (json.has("base_element")) {
-            baseElement = GsonHelper.getAsString(json, "base_element", null);
-        } else if (json.has("stages") && json.get("stages").isJsonObject()) {
-            JsonObject stagesObj = json.getAsJsonObject("stages");
-            if (stagesObj.has("base_element")) {
-                baseElement = GsonHelper.getAsString(stagesObj, "base_element", null);
-            }
+        JsonElement stages = json.get("stages");
+        JsonObject legacy = stages != null && stages.isJsonObject() ? stages.getAsJsonObject() : new JsonObject();
+        String base = GsonHelper.getAsString(json.has("base_element") ? json : legacy, "base_element", "PHYSICAL");
+        float chance = GsonHelper.getAsFloat(json, "crit_chance", 0f);
+        float bonus = GsonHelper.getAsFloat(json, "crit_damage", 0f);
+        if (chance == 0 && bonus == 0) {
+            chance = GsonHelper.getAsFloat(legacy, "crit_chance", 0f);
+            bonus = GsonHelper.getAsFloat(legacy, "crit_damage", 0f);
         }
-        if (baseElement == null || baseElement.isEmpty()) {
-            baseElement = "PHYSICAL";
-        }
-
-        // Read crit_chance and crit_damage - can be on top level OR inside stages object
-        float critChance = GsonHelper.getAsFloat(json, "crit_chance", 0.0f);
-        float critDamage = GsonHelper.getAsFloat(json, "crit_damage", 0.0f);
-        if (critChance == 0.0f
-                && critDamage == 0.0f
-                && json.has("stages")
-                && json.get("stages").isJsonObject()) {
-            JsonObject stagesObj = json.getAsJsonObject("stages");
-            if (stagesObj.has("crit_chance"))
-                critChance = GsonHelper.getAsFloat(stagesObj, "crit_chance", 0.0f);
-            if (stagesObj.has("crit_damage"))
-                critDamage = GsonHelper.getAsFloat(stagesObj, "crit_damage", 0.0f);
-        }
-
-        // Create stages list
-        List<WeaponStage> stages = Collections.emptyList();
-        if (json.has("stages")) {
-            JsonElement stagesElem = json.get("stages");
-            if (stagesElem.isJsonArray()) {
-                // Array format: [ {...}, {...}, ... ]
-                stages = parseStagesArray(stagesElem.getAsJsonArray());
-            } else if (stagesElem.isJsonObject()) {
-                // Object format: { "1": {...}, "2": {...}, ... }
-                stages = parseStagesObject(stagesElem.getAsJsonObject());
-            }
-        }
-
-        return new ElementalWeaponData(
-                item,
-                baseElement,
-                GsonHelper.getAsFloat(json, "accumulation_multiplier", 1.0f),
-                critChance,
-                critDamage,
-                GsonHelper.getAsFloat(json, "resonance_frequency", 0.0f),
-                stages);
+        return new ElementalWeaponData(item, base.isEmpty() ? "PHYSICAL" : base,
+                GsonHelper.getAsFloat(json, "accumulation_multiplier", 1f), chance, bonus,
+                GsonHelper.getAsFloat(json, "resonance_frequency", 0f), parseStages(stages));
     }
 
-    /** Calculate total accumulation across all stages. */
-    private static float getTotalAccumulation(List<WeaponStage> stages) {
-        float total = 0f;
-        for (WeaponStage stage : stages) {
-            total += stage.getAccumulationMultiplier();
-        }
-        return total > 0 ? total : 1.0f;
-    }
-
-    private static List<WeaponStage> parseStagesArray(JsonArray stagesArray) {
-        List<WeaponStage> stageList = new ArrayList<>();
-        for (int i = 0; i < stagesArray.size() && i < MAX_STAGES; i++) {
-            JsonObject stageData = stagesArray.get(i).getAsJsonObject();
-            String stageElement = GsonHelper.getAsString(stageData, "element", "PHYSICAL");
-            float accumMultiplier =
-                    GsonHelper.getAsFloat(stageData, "accumulation_multiplier", 1.0f);
-            float damageMultiplier = GsonHelper.getAsFloat(stageData, "damage_multiplier", 1.0f);
-            // 0-based stage number
-            stageList.add(new WeaponStage(i, stageElement, accumMultiplier, damageMultiplier));
-        }
-        return stageList;
-    }
-
-    private static List<WeaponStage> parseStagesObject(JsonObject stagesObj) {
-        List<WeaponStage> stageList = new ArrayList<>();
-
-        for (String stageKey : stagesObj.keySet()) {
-            try {
-                // Key is 1-based (1-6), convert to 0-based (0-5)
-                int stageKeyNumber = Integer.parseInt(stageKey);
-                if (stageKeyNumber < 1 || stageKeyNumber > MAX_STAGES) {
-                    AbloomMod.LOGGER.warn(
-                            "Invalid stage number {} for weapon, must be 1-{}, skipping",
-                            stageKeyNumber,
-                            MAX_STAGES);
-                    continue;
-                }
-
-                JsonObject stageData = stagesObj.getAsJsonObject(stageKey);
-                String stageElement = GsonHelper.getAsString(stageData, "element", "PHYSICAL");
-                float accumMultiplier =
-                        GsonHelper.getAsFloat(stageData, "accumulation_multiplier", 1.0f);
-                float damageMultiplier =
-                        GsonHelper.getAsFloat(stageData, "damage_multiplier", 1.0f);
-
-                if (IElementalType.byName(stageElement).isEmpty()) {
-                    AbloomMod.LOGGER.warn(
-                            "Unknown element type '{}' for stage {} of weapon, defaulting to"
-                                    + " PHYSICAL",
-                            stageElement,
-                            stageKeyNumber);
-                }
-
-                // Store as 0-based
-                stageList.add(
-                        new WeaponStage(
-                                stageKeyNumber - 1,
-                                stageElement,
-                                accumMultiplier,
-                                damageMultiplier));
-            } catch (NumberFormatException e) {
-                // These weapon-level fields are supported inside the legacy stages object
-                // format as well; they are metadata, not malformed attack stages.
-                if (!stageKey.equals("base_element")
-                        && !stageKey.equals("crit_chance")
-                        && !stageKey.equals("crit_damage")
-                        && !stageKey.equals("resonance_frequency")) {
-                    AbloomMod.LOGGER.warn(
-                            "Invalid stage key '{}' in stages object, skipping", stageKey);
-                }
+    /** Both JSON forms share one decoder. Object keys are one-based and stop at the first gap. */
+    private static List<WeaponStage> parseStages(JsonElement value) {
+        if (value == null || !value.isJsonArray() && !value.isJsonObject()) return List.of();
+        List<WeaponStage> result = new ArrayList<>();
+        for (int i = 0; i < MAX_STAGES; i++) {
+            JsonElement entry;
+            if (value.isJsonArray()) {
+                if (i >= value.getAsJsonArray().size()) break;
+                entry = value.getAsJsonArray().get(i);
+            } else {
+                entry = value.getAsJsonObject().get(Integer.toString(i + 1));
+                if (entry == null) break;
             }
-        }
-
-        // Sort stages by number
-        stageList.sort((a, b) -> Integer.compare(a.getStageNumber(), b.getStageNumber()));
-        if (stageList.size() > MAX_STAGES) {
-            AbloomMod.LOGGER.warn(
-                    "Weapon has more than {} stages, truncating to {}", MAX_STAGES, MAX_STAGES);
-            stageList = stageList.subList(0, MAX_STAGES);
-        }
-
-        // Validate sequential stages (1, 2, 3... without gaps)
-        if (!stageList.isEmpty()) {
-            int expectedNumber = 0;
-            List<WeaponStage> validStages = new ArrayList<>();
-            boolean hasGaps = false;
-
-            for (WeaponStage stage : stageList) {
-                if (stage.getStageNumber() == expectedNumber) {
-                    validStages.add(stage);
-                    expectedNumber++;
-                } else {
-                    hasGaps = true;
-                    AbloomMod.LOGGER.warn(
-                            "Missing stage {} for weapon (expected after stage {}), "
-                                    + "gaps in stage sequence may cause unexpected behavior",
-                            expectedNumber,
-                            stage.getStageNumber() - 1);
-                }
+            JsonObject stage = entry.getAsJsonObject();
+            String element = GsonHelper.getAsString(stage, "element", "PHYSICAL");
+            if (IElementalType.byName(element).isEmpty()) {
+                AbloomMod.LOGGER.warn("Unknown element {} in stage {}, using PHYSICAL", element, i + 1);
             }
-
-            if (hasGaps) {
-                AbloomMod.LOGGER.info(
-                        "Weapon has non-sequential stages, keeping {} of {} defined stages",
-                        validStages.size(),
-                        stageList.size());
-                return validStages;
-            }
+            result.add(new WeaponStage(i, element,
+                    GsonHelper.getAsFloat(stage, "accumulation_multiplier", 1f),
+                    GsonHelper.getAsFloat(stage, "damage_multiplier", 1f)));
         }
-
-        return stageList;
+        return result;
     }
 }

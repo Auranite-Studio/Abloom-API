@@ -1,6 +1,5 @@
 package com.auranite.abloom.network;
 
-import com.auranite.abloom.AbloomMod;
 import com.auranite.abloom.util.IElementalType;
 
 import java.util.HashMap;
@@ -12,12 +11,12 @@ public class ClientResonanceAccumulationStorage {
 
     public static void updateEntityAccumulation(
             int entityId, Map<IElementalType, Integer> newPoints) {
-        AbloomMod.LOGGER.info("Client storing accumulation for entity {}: {}", entityId, newPoints);
-        entityAccumulation.put(entityId, new HashMap<>(newPoints));
+        if (newPoints.isEmpty()) removeEntityAccumulation(entityId);
+        else entityAccumulation.put(entityId, Map.copyOf(newPoints));
     }
 
     public static Map<IElementalType, Integer> getEntityAccumulation(int entityId) {
-        return entityAccumulation.getOrDefault(entityId, new HashMap<>());
+        return entityAccumulation.getOrDefault(entityId, Map.of());
     }
 
     public static void removeEntityAccumulation(int entityId) {

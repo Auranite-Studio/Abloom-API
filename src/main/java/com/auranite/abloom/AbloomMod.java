@@ -13,20 +13,18 @@ import com.auranite.abloom.init.AbloomModEffects;
 import com.auranite.abloom.init.AbloomModElementalProjectiles;
 import com.auranite.abloom.init.AbloomModItems;
 import com.auranite.abloom.init.AbloomModTabs;
-import com.auranite.abloom.network.ClientEntityEffectsStorage;
 import com.auranite.abloom.network.EffectDisplayNetworking;
 import com.auranite.abloom.network.SpawnDamageNumberPacket;
 import com.auranite.abloom.network.SpawnStatusTextPacket;
 import com.auranite.abloom.network.SyncAbloomDataMessage;
 import com.auranite.abloom.registries.ElementResistanceRegistry;
 import com.auranite.abloom.registries.ElementalProjectileRegistry;
-import com.auranite.abloom.util.ElementResistanceManager;
 import com.auranite.abloom.util.TauntTargetGoal;
 
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.util.Tuple;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.neoforged.bus.api.IEventBus;
@@ -51,12 +49,11 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.Consumer;
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
 @Mod("abloom")
 public class AbloomMod {
@@ -143,11 +140,7 @@ public class AbloomMod {
     }
 
     private static boolean networkingRegistered = false;
-    private static final Map<CustomPacketPayload.Type<?>, NetworkMessage<?>> MESSAGES =
-            new HashMap<>();
-
-    private record NetworkMessage<T extends CustomPacketPayload>(
-            StreamCodec<? extends FriendlyByteBuf, T> reader, IPayloadHandler<T> handler) {}
+    private static final Map<CustomPacketPayload.Type<?>, Consumer<PayloadRegistrar>> MESSAGES = new HashMap<>();
 
     public static <T extends CustomPacketPayload> void addNetworkMessage(
             CustomPacketPayload.Type<T> id,
@@ -156,18 +149,15 @@ public class AbloomMod {
         if (networkingRegistered)
             throw new IllegalStateException(
                     "Cannot register new network messages after networking has been registered");
-        MESSAGES.put(id, new NetworkMessage<>(reader, handler));
+        // The legacy API accepts any FriendlyByteBuf subtype. Play payloads use registry buffers.
+        @SuppressWarnings("unchecked")
+        var codec = (StreamCodec<RegistryFriendlyByteBuf, T>) reader;
+        MESSAGES.put(id, registrar -> registrar.playBidirectional(id, codec, handler));
     }
 
-    @SuppressWarnings({"rawtypes", "unchecked"})
     private void registerNetworking(final RegisterPayloadHandlersEvent event) {
         final PayloadRegistrar registrar = event.registrar(MODID);
-        MESSAGES.forEach(
-                (id, networkMessage) ->
-                        registrar.playBidirectional(
-                                id,
-                                ((NetworkMessage) networkMessage).reader(),
-                                ((NetworkMessage) networkMessage).handler()));
+        MESSAGES.values().forEach(registration -> registration.accept(registrar));
 
         // Register damage number packets
         registrar.playToClient(
@@ -182,19 +172,26 @@ public class AbloomMod {
         networkingRegistered = true;
     }
 
-    private static final Collection<Tuple<Runnable, Integer>> workQueue =
-            new ConcurrentLinkedQueue<>();
+    private static final ServerWorkQueue WORK = new ServerWorkQueue();
 
     public static void queueServerWork(int tick, Runnable action) {
-        if (Thread.currentThread().getThreadGroup() == SidedThreadGroups.SERVER)
-            workQueue.add(new Tuple<>(action, tick));
+        if (Thread.currentThread().getThreadGroup() == SidedThreadGroups.SERVER) WORK.schedule(tick, action);
     }
 
     @SubscribeEvent
-    public void onPlayerLoggedOut(
-            net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
-        ClientEntityEffectsStorage.clearAll();
+    public void onServerStarting(ServerAboutToStartEvent event) {
+        AbloomDataReloadListener.loadInitial(event.getServer());
     }
+
+    @SubscribeEvent
+    public void onServerStopped(ServerStoppedEvent event) {
+        WORK.clear();
+    }
+
+    /** @deprecated Client caches now follow the local level and connection lifecycle. */
+    @Deprecated
+    public void onPlayerLoggedOut(
+            net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {}
 
     @SubscribeEvent
     public void onAddReloadListeners(AddReloadListenerEvent event) {
@@ -234,22 +231,14 @@ public class AbloomMod {
 
     @SubscribeEvent
     public void tick(ServerTickEvent.Post event) {
-        List<Tuple<Runnable, Integer>> actions = new ArrayList<>();
-        workQueue.forEach(
-                work -> {
-                    work.setB(work.getB() - 1);
-                    if (work.getB() == 0) actions.add(work);
-                });
-        actions.forEach(e -> e.getA().run());
-        workQueue.removeAll(actions);
+        WORK.tick();
     }
 
     @SubscribeEvent
     public void onWorldLoad(net.neoforged.neoforge.event.level.LevelEvent.Load event) {
-        if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
-            net.minecraft.core.HolderLookup.Provider lookupProvider = serverLevel.registryAccess();
-            ElementResistanceRegistry.init(lookupProvider);
-            ElementResistanceManager.debugPrintRegistry();
+        if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel level
+                && level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) {
+            ElementResistanceRegistry.init(level.registryAccess());
         }
     }
 }

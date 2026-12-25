@@ -29,8 +29,8 @@ public class ElementResistanceManager {
             new ConcurrentHashMap<>();
     private static final Map<EntityType<?>, Map<IElementalType, Resistance>> TAG_RESISTANCES =
             new ConcurrentHashMap<>();
-    private static final Map<EntityType<?>, Boolean> TAG_CHECKED_ENTITIES =
-            new ConcurrentHashMap<>();
+    private static final java.util.Set<Lookup> TAG_CHECKED_ENTITIES = ConcurrentHashMap.newKeySet();
+    private record Lookup(EntityType<?> entity, IElementalType element) {}
 
     private ElementResistanceManager() {}
 
@@ -46,7 +46,7 @@ public class ElementResistanceManager {
         if (entityType == null || resistanceMap == null || resistanceMap.isEmpty()) return;
 
         Map<IElementalType, Resistance> existing =
-                ENTITY_RESISTANCES.computeIfAbsent(entityType, k -> new HashMap<>());
+                ENTITY_RESISTANCES.computeIfAbsent(entityType, k -> new ConcurrentHashMap<>());
         existing.putAll(resistanceMap);
     }
 
@@ -81,39 +81,13 @@ public class ElementResistanceManager {
             return;
         }
 
-        var entityLookup = lookupProvider.lookupOrThrow(Registries.ENTITY_TYPE);
-
-        entityLookup
-                .get(tag)
-                .ifPresentOrElse(
-                        tagged -> {
-                            int count = 0;
-                            for (var holder : tagged) {
-                                EntityType<?> entityType = holder.value();
-                                if (entityType == null) continue;
-
-                                registerTagResistance(entityType, elementType, resistance);
-                                count++;
-                            }
-                            AbloomMod.LOGGER.info(
-                                    "Loaded {} entities from tag {} → {}",
-                                    count,
-                                    tag.location(),
-                                    resistance);
-                        },
-                        () -> {
-                            AbloomMod.LOGGER.warn(
-                                    "Tag {} not found! Check your datapack.", tag.location());
-                        });
+        lookupProvider.lookupOrThrow(Registries.ENTITY_TYPE).get(tag).ifPresent(holders -> {
+            for (var holder : holders) registerTagResistance(holder.value(), elementType, resistance);
+        });
     }
 
     private static void tryLazyLoadFromTags(EntityType<?> entityType, IElementalType elementType) {
-        if (entityType == null || elementType == null) return;
-
-        if (TAG_CHECKED_ENTITIES.getOrDefault(entityType, false)) {
-            return;
-        }
-        TAG_CHECKED_ENTITIES.put(entityType, true);
+        if (!TAG_CHECKED_ENTITIES.add(new Lookup(entityType, elementType))) return;
 
         String elementLower =
                 elementType.isCustom()
@@ -170,18 +144,12 @@ public class ElementResistanceManager {
     public static Resistance getResistance(EntityType<?> entityType, IElementalType type) {
         if (entityType == null || type == null) return Resistance.ZERO;
 
-        Map<IElementalType, Resistance> typeMap = ENTITY_RESISTANCES.get(entityType);
-
-        if (typeMap == null || !typeMap.containsKey(type)) {
-            tryLazyLoadFromTags(entityType, type);
-            typeMap = ENTITY_RESISTANCES.get(entityType);
-        }
-
-        if (typeMap != null && typeMap.containsKey(type)) return typeMap.get(type);
-        Map<IElementalType, Resistance> tagMap = TAG_RESISTANCES.get(entityType);
-        if (tagMap == null) return Resistance.ZERO;
-        Resistance res = tagMap.get(type);
-        return res != null ? res : Resistance.ZERO;
+        var registered = ENTITY_RESISTANCES.getOrDefault(entityType, Map.of()).get(type);
+        if (registered != null) return registered;
+        var tagged = TAG_RESISTANCES.getOrDefault(entityType, Map.of()).get(type);
+        if (tagged != null) return tagged;
+        tryLazyLoadFromTags(entityType, type);
+        return TAG_RESISTANCES.getOrDefault(entityType, Map.of()).getOrDefault(type, Resistance.ZERO);
     }
 
     /**

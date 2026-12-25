@@ -15,41 +15,32 @@ final class PrismConversionHandler {
 
     private PrismConversionHandler() {}
 
+    record Conversion(IElementalType type, boolean refresh, boolean changed) {
+        void apply(LivingEntity target, LivingEntity attacker) {
+            if (!refresh) return;
+            attacker.removeEffect(AbloomModEffects.PRISM);
+            AbloomModAttachments.setAttackerPrismType(attacker, type);
+            attacker.addEffect(new MobEffectInstance(AbloomModEffects.PRISM, PRISM_DURATION, 0, false, true));
+            if (changed) ElementDamageDisplay.spawnStatusText(target,
+                    Component.translatable("elemental.tooltip.conversion"), 0xFFFFFF);
+        }
+    }
+
+    static Conversion resolve(LivingEntity target, LivingEntity attacker, IElementalType type) {
+        if (!type.isPrismatic() || attacker == null) return new Conversion(type, false, false);
+        var resonance = ResonanceHandler.getActiveResonanceType(target);
+        boolean active = attacker.hasEffect(AbloomModEffects.PRISM);
+        var stored = active ? AbloomModAttachments.getAttackerPrismType(attacker) : null;
+        if (resonance == null || resonance.isPrismatic()) {
+            var fallback = active ? ElementType.PRISMATIC : type;
+            return new Conversion(stored != null ? stored : fallback, false, false);
+        }
+        return new Conversion(resonance, true, !resonance.equals(stored));
+    }
+
     static IElementalType convert(LivingEntity target, LivingEntity attacker, IElementalType type) {
-        if (!type.isPrismatic() || attacker == null) return type;
-
-        IElementalType targetResonance = ResonanceHandler.getActiveResonanceType(target);
-        if (attacker.hasEffect(AbloomModEffects.PRISM)) {
-            IElementalType storedType = AbloomModAttachments.getAttackerPrismType(attacker);
-            if (targetResonance == null)
-                return storedType != null ? storedType : ElementType.PRISMATIC;
-
-            boolean changed =
-                    storedType == null || !targetResonance.name().equals(storedType.name());
-            refreshPrism(attacker);
-            AbloomModAttachments.setAttackerPrismType(attacker, targetResonance);
-            if (changed) showConversion(target);
-            return targetResonance;
-        }
-
-        if (targetResonance != null && !targetResonance.isPrismatic()) {
-            AbloomModAttachments.setAttackerPrismType(attacker, targetResonance);
-            attacker.addEffect(
-                    new MobEffectInstance(AbloomModEffects.PRISM, PRISM_DURATION, 0, false, true));
-            showConversion(target);
-            return targetResonance;
-        }
-        return type;
-    }
-
-    private static void refreshPrism(LivingEntity attacker) {
-        attacker.removeEffect(AbloomModEffects.PRISM);
-        attacker.addEffect(
-                new MobEffectInstance(AbloomModEffects.PRISM, PRISM_DURATION, 0, false, true));
-    }
-
-    private static void showConversion(LivingEntity target) {
-        ElementDamageDisplay.spawnStatusText(
-                target, Component.translatable("elemental.tooltip.conversion"), 0xFFFFFF);
+        var conversion = resolve(target, attacker, type);
+        conversion.apply(target, attacker);
+        return conversion.type();
     }
 }

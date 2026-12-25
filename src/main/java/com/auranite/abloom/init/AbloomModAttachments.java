@@ -73,7 +73,7 @@ public class AbloomModAttachments {
     }
 
     public static IElementalType getProjectileElement(Entity entity) {
-        if (entity != null) {
+        if (entity != null && entity.hasData(PROJECTILE_ELEMENT.get())) {
             return entity.getData(PROJECTILE_ELEMENT.get());
         }
         return null;
@@ -86,7 +86,7 @@ public class AbloomModAttachments {
 
     public static void clearProjectileElement(Entity entity) {
         if (entity != null && !entity.level().isClientSide) {
-            entity.setData(PROJECTILE_ELEMENT.get(), null);
+            entity.removeData(PROJECTILE_ELEMENT.get());
         }
     }
 

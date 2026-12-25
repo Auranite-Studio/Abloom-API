@@ -22,19 +22,10 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class ElementalProjectileRegistry {
 
-    private static final Map<EntityType<?>, IElementalType> PROJECTILE_ELEMENT_MAP =
-            new ConcurrentHashMap<>();
+    private record Registration(IElementalType element, float accumulation, boolean allowOverride) {}
 
-    private static final Map<EntityType<?>, Float> PROJECTILE_ACCUM_MAP = new ConcurrentHashMap<>();
-
-    private static final Map<Class<? extends Entity>, IElementalType> PROJECTILE_CLASS_MAP =
-            new ConcurrentHashMap<>();
-
-    private static final Map<Class<? extends Entity>, Float> PROJECTILE_CLASS_ACCUM_MAP =
-            new ConcurrentHashMap<>();
-
-    private static final java.util.Set<EntityType<?>> OVERRIDE_ENTITY_TYPE_SET =
-            ConcurrentHashMap.newKeySet();
+    private static final Map<EntityType<?>, Registration> TYPES = new ConcurrentHashMap<>();
+    private static final Map<Class<? extends Entity>, Registration> CLASSES = new ConcurrentHashMap<>();
 
     private static boolean inheritElementFromShooter = true;
 
@@ -93,16 +84,7 @@ public class ElementalProjectileRegistry {
             AbloomMod.LOGGER.warn("Cannot register null projectile type or element");
             return;
         }
-        PROJECTILE_ELEMENT_MAP.put(entityType, element);
-        PROJECTILE_ACCUM_MAP.put(entityType, accumulationMultiplier);
-        if (allowOverride) OVERRIDE_ENTITY_TYPE_SET.add(entityType);
-        else OVERRIDE_ENTITY_TYPE_SET.remove(entityType);
-        AbloomMod.LOGGER.debug(
-                "Registered projectile {} → {} (accum: x{}, override: {})",
-                entityType,
-                element.getDisplayName(),
-                accumulationMultiplier,
-                allowOverride);
+        TYPES.put(entityType, new Registration(element, accumulationMultiplier, allowOverride));
     }
 
     /**
@@ -121,91 +103,39 @@ public class ElementalProjectileRegistry {
             AbloomMod.LOGGER.warn("Cannot register null projectile class or element");
             return;
         }
-        PROJECTILE_CLASS_MAP.put(entityClass, element);
-        PROJECTILE_CLASS_ACCUM_MAP.put(entityClass, accumulationMultiplier);
-        AbloomMod.LOGGER.debug(
-                "Registered projectile class {} → {} (accum: x{})",
-                entityClass.getSimpleName(),
-                element.getDisplayName(),
-                accumulationMultiplier);
+        CLASSES.put(entityClass, new Registration(element, accumulationMultiplier, false));
     }
 
-    /**
-     * Gets the elemental type for a projectile entity type.
-     *
-     * @param entityType the projectile entity type
-     * @return optional containing the elemental type, or empty if not registered
-     */
     public static Optional<IElementalType> getElementForType(EntityType<?> entityType) {
-        return Optional.ofNullable(PROJECTILE_ELEMENT_MAP.get(entityType));
+        return entityType == null ? Optional.empty() : Optional.ofNullable(TYPES.get(entityType))
+                .map(Registration::element);
     }
 
-    /**
-     * Gets the elemental type for a projectile entity. Priority order (highest to lowest):
-     *
-     * <ol>
-     *   <li>Attachment data (only if the projectile type was registered with {@code
-     *       allowOverride=true})
-     *   <li>Type registry (registered via {@link #registerProjectile} with EntityType)
-     *   <li>Class registry (registered via {@link #registerProjectileByClass} with Class)
-     * </ol>
-     *
-     * @param entity the projectile entity
-     * @return optional containing the elemental type, or empty if not elemental
-     */
+    private static Registration registration(Entity entity) {
+        var exact = TYPES.get(entity.getType());
+        if (exact != null || CLASSES.isEmpty()) return exact;
+        // Prefer the most specific registered superclass, independent of map iteration order.
+        for (Class<?> type = entity.getClass(); type != null; type = type.getSuperclass()) {
+            var match = CLASSES.get(type);
+            if (match != null) return match;
+        }
+        return null;
+    }
+
+    /** A fixed registration wins. Unregistered projectiles retain their launch-time element. */
     public static Optional<IElementalType> getElementForEntity(Entity entity) {
         if (entity == null) return Optional.empty();
-
-        boolean canOverride = OVERRIDE_ENTITY_TYPE_SET.contains(entity.getType());
-
-        // Attachment data takes priority only if allowed at registration time
-        if (canOverride && AbloomModAttachments.hasProjectileElement(entity)) {
-            return Optional.ofNullable(AbloomModAttachments.getProjectileElement(entity));
+        var registered = registration(entity);
+        if (registered == null || registered.allowOverride()) {
+            var attached = AbloomModAttachments.getProjectileElement(entity);
+            if (attached != null) return Optional.of(attached);
         }
-
-        // Type registry
-        IElementalType byType = PROJECTILE_ELEMENT_MAP.get(entity.getType());
-        if (byType != null) return Optional.of(byType);
-
-        // Class registry
-        for (Map.Entry<Class<? extends Entity>, IElementalType> entry :
-                PROJECTILE_CLASS_MAP.entrySet()) {
-            if (entry.getKey().isInstance(entity)) {
-                return Optional.of(entry.getValue());
-            }
-        }
-
-        return Optional.empty();
+        return Optional.ofNullable(registered).map(Registration::element);
     }
 
-    /**
-     * Gets the accumulation multiplier for a projectile entity. Priority mirrors {@link
-     * #getElementForEntity(Entity)}:
-     *
-     * <ol>
-     *   <li>Type registry
-     *   <li>Class registry
-     * </ol>
-     *
-     * @param entity the projectile entity
-     * @return optional containing the accumulation multiplier, or empty if not found
-     */
     public static Optional<Float> getAccumulationMultiplierForEntity(Entity entity) {
-        if (entity == null) return Optional.empty();
-
-        // Priority 1: Type registry
-        Float byType = PROJECTILE_ACCUM_MAP.get(entity.getType());
-        if (byType != null) return Optional.of(byType);
-
-        // Priority 2: Class registry
-        for (Map.Entry<Class<? extends Entity>, Float> entry :
-                PROJECTILE_CLASS_ACCUM_MAP.entrySet()) {
-            if (entry.getKey().isInstance(entity)) {
-                return Optional.of(entry.getValue());
-            }
-        }
-
-        return Optional.empty();
+        return entity == null ? Optional.empty() : Optional.ofNullable(registration(entity))
+                .map(Registration::accumulation);
     }
 
     /**
@@ -224,7 +154,7 @@ public class ElementalProjectileRegistry {
      * @return number of registered projectile types
      */
     public static int getRegisteredCount() {
-        return PROJECTILE_ELEMENT_MAP.size();
+        return TYPES.size();
     }
 
     /**
@@ -238,22 +168,16 @@ public class ElementalProjectileRegistry {
     public static boolean applyElementToProjectile(Entity projectile, LivingEntity shooter) {
         if (projectile == null || projectile.level().isClientSide) return false;
 
-        Optional<IElementalType> registeredElement = getElementForEntity(projectile);
-        IElementalType elementToApply = null;
-
-        if (registeredElement.isPresent()) {
-            elementToApply = registeredElement.get();
-        } else if (inheritElementFromShooter && shooter != null) {
-            net.minecraft.world.item.ItemStack weapon = shooter.getMainHandItem();
-            elementToApply = ElementDamageHandler.getElementTypeFromItem(weapon);
+        var data = registration(projectile);
+        IElementalType type = getElementForEntity(projectile).orElse(null);
+        if (inheritElementFromShooter && shooter != null && (data == null || data.allowOverride())
+                && !AbloomModAttachments.hasProjectileElement(projectile)) {
+            var inherited = ElementDamageHandler.getElementTypeFromItem(shooter.getMainHandItem());
+            if (inherited != null) type = inherited;
         }
-
-        if (elementToApply != null) {
-            AbloomModAttachments.setProjectileElement(projectile, elementToApply);
-            return true;
-        }
-
-        return false;
+        if (type == null) return false;
+        AbloomModAttachments.setProjectileElement(projectile, type);
+        return true;
     }
 
     /**
@@ -290,26 +214,8 @@ public class ElementalProjectileRegistry {
             EntityType<T> projectileType,
             float velocity,
             float inaccuracy) {
-        T projectile = projectileType.create(level);
-        if (projectile == null) return null;
-
-        projectile.moveTo(
-                shooter.getX(),
-                shooter.getEyeY() - 0.1,
-                shooter.getZ(),
-                shooter.getYHeadRot(),
-                shooter.getXRot());
-
-        applyElementToProjectile(projectile, shooter);
-
-        if (projectile instanceof net.minecraft.world.entity.projectile.Projectile proj) {
-            proj.shootFromRotation(
-                    shooter, shooter.getXRot(), shooter.getYHeadRot(), 0.0F, velocity, inaccuracy);
-            proj.setOwner(shooter);
-        }
-
-        level.addFreshEntity(projectile);
-        return projectile;
+        return launch(level, shooter, projectileType, velocity, inaccuracy,
+                projectile -> applyElementToProjectile(projectile, shooter));
     }
 
     /**
@@ -330,6 +236,13 @@ public class ElementalProjectileRegistry {
             IElementalType forcedElement,
             float velocity,
             float inaccuracy) {
+        return launch(level, shooter, projectileType, velocity, inaccuracy,
+                projectile -> AbloomModAttachments.setProjectileElement(projectile, forcedElement));
+    }
+
+    private static <T extends Entity> T launch(net.minecraft.server.level.ServerLevel level,
+            LivingEntity shooter, EntityType<T> projectileType, float velocity, float inaccuracy,
+            java.util.function.Consumer<T> configure) {
         T projectile = projectileType.create(level);
         if (projectile == null) return null;
 
@@ -340,9 +253,7 @@ public class ElementalProjectileRegistry {
                 shooter.getYHeadRot(),
                 shooter.getXRot());
 
-        if (forcedElement != null && !level.isClientSide) {
-            AbloomModAttachments.setProjectileElement(projectile, forcedElement);
-        }
+        configure.accept(projectile);
 
         if (projectile instanceof net.minecraft.world.entity.projectile.Projectile proj) {
             proj.shootFromRotation(

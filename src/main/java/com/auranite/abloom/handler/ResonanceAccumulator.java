@@ -118,14 +118,7 @@ final class ResonanceAccumulator {
 
     static void sync(LivingEntity entity) {
         if (entity.level().isClientSide) return;
-        Map<IElementalType, Integer> nonZeroPoints = new HashMap<>();
-        AbloomModAttachments.getAccumulator(entity)
-                .forEach(
-                        (type, points) -> {
-                            if (points > 0) nonZeroPoints.put(type, points);
-                        });
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(
-                entity, new SyncResonanceAccumulationMessage(entity.getId(), nonZeroPoints));
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(entity, SyncResonanceAccumulationMessage.snapshot(entity));
     }
 
     static void removeEntity(LivingEntity entity) {

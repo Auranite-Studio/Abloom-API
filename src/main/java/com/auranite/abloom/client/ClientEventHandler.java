@@ -8,6 +8,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
@@ -36,100 +39,52 @@ public class ClientEventHandler {
 
         var camPos = camera.getPosition();
 
+        var config = AbloomConfig.CLIENT_CONFIG;
+        double max = config.MAX_DISTANCE.get();
+        double visible = config.MAX_DISTANCE_WITHOUT_LINE_OF_SIGHT.get();
         for (Entity entity : level.entitiesForRendering()) {
-            if (entity instanceof LivingEntity livingEntity) {
-                boolean isPlayerSelf =
-                        entity instanceof Player
-                                && mc.player != null
-                                && entity.getId() == mc.player.getId();
-                boolean isOtherPlayer = entity instanceof Player && !isPlayerSelf;
-                boolean shouldRender =
-                        !(entity instanceof Player)
-                                || isPlayerSelf && AbloomConfig.CLIENT_CONFIG.SHOW_SELF_POTION.get()
-                                || isOtherPlayer
-                                        && AbloomConfig.CLIENT_CONFIG.SHOW_OTHER_POTION.get();
+            if (!(entity instanceof LivingEntity living)) continue;
+            int id = living.getId();
+            if (!ClientEntityEffectsStorage.hasEntityEffects(id)
+                    && !ClientResonanceAccumulationStorage.hasEntityAccumulation(id)) continue;
+            if (living instanceof Player && !(living == mc.player
+                    ? config.SHOW_SELF_POTION.get() : config.SHOW_OTHER_POTION.get())) continue;
 
-                if (!shouldRender) continue;
-
-                double x = entity.xo + (entity.getX() - entity.xo) * partialTick;
-                double y = entity.yo + (entity.getY() - entity.yo) * partialTick;
-                double z = entity.zo + (entity.getZ() - entity.zo) * partialTick;
-
-                float distance =
-                        (float)
-                                Math.sqrt(
-                                        (x - camPos.x) * (x - camPos.x)
-                                                + (y - camPos.y) * (y - camPos.y)
-                                                + (z - camPos.z) * (z - camPos.z));
-
-                float maxDist =
-                        ((Number) AbloomConfig.CLIENT_CONFIG.MAX_DISTANCE.get()).floatValue();
-                float maxDistNoLoS =
-                        ((Number)
-                                        AbloomConfig.CLIENT_CONFIG
-                                                .MAX_DISTANCE_WITHOUT_LINE_OF_SIGHT.get())
-                                .floatValue();
-
-                if (distance > maxDist) continue;
-                if (distance > maxDistNoLoS) {
-                    if (!livingEntity.hasLineOfSight(camera.getEntity())) continue;
-                }
-
-                var dispatcher = mc.getEntityRenderDispatcher();
-                var entityRenderer = dispatcher.getRenderer(entity);
-
-                boolean hasEffects = ClientEntityEffectsStorage.hasEntityEffects(entity.getId());
-                boolean hasResonance =
-                        ClientResonanceAccumulationStorage.hasEntityAccumulation(entity.getId());
-
-                if (!hasEffects && !hasResonance) continue;
-
-                if (hasEffects) {
-                    var effects = ClientEntityEffectsStorage.getEntityEffects(entity.getId());
-                    if (effects != null && !effects.isEmpty()) {
-                        var resonancePoints =
-                                hasResonance
-                                        ? ClientResonanceAccumulationStorage.getEntityAccumulation(
-                                                entity.getId())
-                                        : null;
-
-                        EffectRenderUtil.renderAllMobEffects(
-                                entity,
-                                poseStack,
-                                buffers,
-                                camera,
-                                entityRenderer,
-                                partialTick,
-                                x - camPos.x,
-                                y - camPos.y,
-                                z - camPos.z,
-                                effects,
-                                false,
-                                resonancePoints);
-                    }
-                }
-
-                if (hasResonance && !hasEffects) {
-                    var resonancePoints =
-                            ClientResonanceAccumulationStorage.getEntityAccumulation(
-                                    entity.getId());
-                    EffectRenderUtil.renderAllMobEffects(
-                            entity,
-                            poseStack,
-                            buffers,
-                            camera,
-                            entityRenderer,
-                            partialTick,
-                            x - camPos.x,
-                            y - camPos.y,
-                            z - camPos.z,
-                            new java.util.ArrayList<>(),
-                            false,
-                            resonancePoints);
-                }
-            }
+            var position = living.getPosition(partialTick);
+            double distance = position.distanceToSqr(camPos);
+            if (distance > max * max) continue;
+            if (distance > visible * visible && !living.hasLineOfSight(camera.getEntity())) continue;
+            EffectRenderUtil.renderAllMobEffects(living, poseStack, buffers, camera,
+                    mc.getEntityRenderDispatcher().getRenderer(entity), partialTick,
+                    position.x - camPos.x, position.y - camPos.y, position.z - camPos.z,
+                    ClientEntityEffectsStorage.getEntityEffects(id), false,
+                    ClientResonanceAccumulationStorage.getEntityAccumulation(id));
         }
         buffers.endLastBatch();
         TextParticle.renderVisible(camera, partialTick, event.getModelViewMatrix());
+    }
+
+    @SubscribeEvent
+    public void onLeave(EntityLeaveLevelEvent event) {
+        if (!event.getLevel().isClientSide() || !(event.getEntity() instanceof LivingEntity living)) return;
+        ClientEntityEffectsStorage.removeEntityEffects(living.getId());
+        ClientResonanceAccumulationStorage.removeEntityAccumulation(living.getId());
+        DamageNumbersImpl.statusTextOffsets.remove(living.getId());
+    }
+
+    @SubscribeEvent
+    public void onUnload(LevelEvent.Unload event) {
+        if (event.getLevel().isClientSide()) clearDisplay();
+    }
+
+    @SubscribeEvent
+    public void onDisconnect(ClientPlayerNetworkEvent.LoggingOut event) {
+        clearDisplay();
+    }
+
+    private static void clearDisplay() {
+        ClientEntityEffectsStorage.clearAll();
+        ClientResonanceAccumulationStorage.clearAll();
+        DamageNumbers.clearParticles();
     }
 }

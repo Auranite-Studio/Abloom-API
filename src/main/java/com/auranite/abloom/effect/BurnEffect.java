@@ -25,21 +25,11 @@ public class BurnEffect extends MobEffect {
     public boolean applyEffectTick(LivingEntity entity, int amplifier) {
         Level level = entity.level();
 
-        boolean inWater = level.isWaterAt(entity.blockPosition());
-        boolean inRain =
-                level.isRaining()
-                        && level.canSeeSkyFromBelowWater(entity.blockPosition())
-                        && !entity.isInWater();
-        boolean HasFreezeEffect = entity.hasEffect(AbloomModEffects.FREEZE);
-        boolean isFreezing = entity.isFreezing();
-
-        if (inWater || inRain || isFreezing || HasFreezeEffect) {
-            float damage = 1.0f;
-            ElementDamageHandler.dealElementDamage(entity, ElementType.FIRE, damage, 0, null, true);
-            return true;
-        }
-
-        if (!entity.isOnFire()) {
+        var position = entity.blockPosition();
+        boolean exposedToRain = level.isRaining() && level.canSeeSkyFromBelowWater(position) && !entity.isInWater();
+        if (level.isWaterAt(position) || exposedToRain || entity.isFreezing() || entity.hasEffect(AbloomModEffects.FREEZE)) {
+            ElementDamageHandler.dealElementDamage(entity, ElementType.FIRE, 1f, 0, null, true);
+        } else if (!entity.isOnFire()) {
             entity.igniteForSeconds(1);
         }
         return true;

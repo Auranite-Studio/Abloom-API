@@ -2,7 +2,7 @@ package com.auranite.abloom.network;
 
 import com.auranite.abloom.AbloomMod;
 import com.auranite.abloom.datapack.ArmorResistanceProvider;
-import com.auranite.abloom.datapack.CustomElementProvider;
+import com.auranite.abloom.datapack.AbloomDataReloadListener;
 import com.auranite.abloom.datapack.DatapackJsonResources;
 import com.auranite.abloom.datapack.ElementalWeaponProvider;
 import com.google.gson.JsonElement;
@@ -129,12 +129,10 @@ public record SyncAbloomDataMessage(
     }
 
     public void handle(IPayloadContext context) {
-        context.enqueueWork(
-                () -> {
-                    CustomElementProvider.loadFromJsonResources(toJsonMap(customElements));
-                    ElementalWeaponProvider.loadFromJsonResources(toJsonMap(weapons));
-                    ArmorResistanceProvider.loadFromJsonResources(toJsonMap(armor));
-                });
+        // An integrated server already installed these definitions in the shared registries.
+        if (context.connection().isMemoryConnection()) return;
+        context.enqueueWork(() -> AbloomDataReloadListener.install(
+                toJsonMap(customElements), toJsonMap(weapons), toJsonMap(armor)));
     }
 
     private static Map<ResourceLocation, JsonElement> toJsonMap(List<JsonResource> resources) {

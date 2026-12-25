@@ -3,6 +3,7 @@ package com.auranite.abloom.registries;
 import com.auranite.abloom.AbloomMod;
 import com.auranite.abloom.util.ElementResistanceManager;
 import com.auranite.abloom.util.IElementalType;
+import com.auranite.abloom.util.ElementType;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -23,129 +24,37 @@ public class ElementResistanceRegistry {
                 Registries.ENTITY_TYPE,
                 ResourceLocation.fromNamespaceAndPath(
                         AbloomMod.MODID,
-                        "element_resistance/" + element.toLowerCase() + "/" + modifier));
+                        "element_resistance/" + element.toLowerCase(java.util.Locale.ROOT) + "/" + modifier));
     }
 
     public static void init(net.minecraft.core.HolderLookup.Provider lookupProvider) {
-        AbloomMod.LOGGER.info("Initializing Element Resistance Registry (Tag-based)...");
-
         ElementResistanceManager.clearTagResistances();
-
-        try {
-            // Initialize built-in element types from all mods
-            for (com.auranite.abloom.util.ElementType elementType :
-                    com.auranite.abloom.util.ElementType.values()) {
-                String tagName = elementType.name().toLowerCase();
-
-                // Load from abloom mod (default)
-                ElementResistanceManager.loadFromTag(
-                        elementType,
-                        createEntityTag(tagName, "resistance"),
-                        ElementResistanceManager.Resistance.HALF_RESIST,
-                        lookupProvider);
-
-                ElementResistanceManager.loadFromTag(
-                        elementType,
-                        createEntityTag(tagName, "weakness"),
-                        ElementResistanceManager.Resistance.WEAKNESS,
-                        lookupProvider);
-
-                // Load from all other mods
-                loadTagsFromAllMods(elementType, tagName, lookupProvider);
-            }
-
-            // Initialize custom element types from datapacks
-            for (String customName : com.auranite.abloom.util.ElementType.getCustomTypeNames()) {
-                com.auranite.abloom.util.ElementType.CustomElementType customType =
-                        com.auranite.abloom.util.ElementType.getCustomTypeByName(customName)
-                                .orElse(null);
-
-                if (customType != null) {
-                    String tagName =
-                            CustomElementRegistry.getData(customType)
-                                    .map(data -> data.elementId().getPath())
-                                    .orElse(customType.name().toLowerCase(java.util.Locale.ROOT));
-
-                    try {
-                        ElementResistanceManager.loadFromTag(
-                                customType,
-                                createEntityTag(tagName, "resistance"),
-                                ElementResistanceManager.Resistance.HALF_RESIST,
-                                lookupProvider);
-
-                        ElementResistanceManager.loadFromTag(
-                                customType,
-                                createEntityTag(tagName, "weakness"),
-                                ElementResistanceManager.Resistance.WEAKNESS,
-                                lookupProvider);
-
-                        AbloomMod.LOGGER.debug(
-                                "Loaded resistance tags for custom element: {}", customName);
-                    } catch (Exception e) {
-                        AbloomMod.LOGGER.warn(
-                                "Failed to load resistance tags for custom element '{}': {}",
-                                customName,
-                                e.getMessage());
-                    }
-                }
-            }
-
-            AbloomMod.LOGGER.info(
-                    "Element Resistance Registry initialized! Total: {} entities",
-                    ElementResistanceManager.getRegisteredEntityCount());
-
-        } catch (Exception e) {
-            AbloomMod.LOGGER.error("Failed to initialize Element Resistance Registry!", e);
+        var namespaces = new java.util.LinkedHashSet<String>();
+        namespaces.add(AbloomMod.MODID);
+        ModList.get().getMods().forEach(mod -> namespaces.add(mod.getModId()));
+        for (var type : ElementType.values()) {
+            loadTags(type, type.name().toLowerCase(java.util.Locale.ROOT), namespaces, lookupProvider);
+        }
+        for (var name : ElementType.getCustomTypeNames()) {
+            ElementType.getCustomTypeByName(name).ifPresent(type -> {
+                var path = CustomElementRegistry.getData(type).map(data -> data.elementId().getPath())
+                        .orElseGet(() -> name.toLowerCase(java.util.Locale.ROOT));
+                loadTags(type, path, namespaces, lookupProvider);
+            });
         }
     }
 
-    /**
-     * Loads resistance/weakness tags from all mods for a given element type. Scans for tags in
-     * format {modid}:element_resistance/{element}/{resistance|weakness}
-     */
-    private static void loadTagsFromAllMods(
-            com.auranite.abloom.util.ElementType elementType,
-            String tagName,
-            net.minecraft.core.HolderLookup.Provider lookupProvider) {
-        var modList = ModList.get();
-        for (var modInfo : modList.getMods()) {
-            String modId = modInfo.getModId();
-            if (modId.equals(AbloomMod.MODID)) {
-                continue; // Already loaded above
-            }
-
-            try {
-                TagKey<EntityType<?>> resistTag =
-                        TagKey.create(
-                                Registries.ENTITY_TYPE,
-                                ResourceLocation.fromNamespaceAndPath(
-                                        modId, "element_resistance/" + tagName + "/resistance"));
-
-                ElementResistanceManager.loadFromTag(
-                        elementType,
-                        resistTag,
-                        ElementResistanceManager.Resistance.HALF_RESIST,
-                        lookupProvider);
-
-                TagKey<EntityType<?>> weaknessTag =
-                        TagKey.create(
-                                Registries.ENTITY_TYPE,
-                                ResourceLocation.fromNamespaceAndPath(
-                                        modId, "element_resistance/" + tagName + "/weakness"));
-
-                ElementResistanceManager.loadFromTag(
-                        elementType,
-                        weaknessTag,
-                        ElementResistanceManager.Resistance.WEAKNESS,
-                        lookupProvider);
-            } catch (Exception e) {
-                // Tag doesn't exist for this mod, skip silently
-                AbloomMod.LOGGER.debug(
-                        "No resistance tags found for '{}' in mod '{}': {}",
-                        tagName,
-                        modId,
-                        e.getMessage());
-            }
+    private static void loadTags(IElementalType type, String path, java.util.Set<String> namespaces,
+            net.minecraft.core.HolderLookup.Provider lookup) {
+        for (var namespace : namespaces) {
+            var root = ResourceLocation.tryBuild(namespace, "element_resistance/" + path + "/");
+            if (root == null) continue;
+            ElementResistanceManager.loadFromTag(type,
+                    TagKey.create(Registries.ENTITY_TYPE, root.withSuffix("resistance")),
+                    ElementResistanceManager.Resistance.HALF_RESIST, lookup);
+            ElementResistanceManager.loadFromTag(type,
+                    TagKey.create(Registries.ENTITY_TYPE, root.withSuffix("weakness")),
+                    ElementResistanceManager.Resistance.WEAKNESS, lookup);
         }
     }
 

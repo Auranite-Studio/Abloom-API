@@ -62,12 +62,7 @@ public class ElementDamageHandler {
     public static float processDamageWithPriority(
             LivingEntity target, DamageSource source, float baseDamage, float modifiedDamage) {
         if (target == null || source == null) return modifiedDamage;
-        float beforeAbloom =
-                DamageModificationManager.processHighPriorityDamage(
-                        target, source, baseDamage, modifiedDamage);
-        float afterAbloom = ElementDamageProcessor.processLivingHurt(target, source, beforeAbloom);
-        return DamageModificationManager.processLowPriorityDamage(
-                target, source, baseDamage, afterAbloom);
+        return ElementDamageProcessor.process(target, source, baseDamage, modifiedDamage);
     }
 
     public static boolean isProcessingDamage() {
@@ -113,6 +108,7 @@ public class ElementDamageHandler {
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
+        ElementDamageProcessor.clearPending();
         if (currentServer == null) return;
         if (++cleanupTickCounter >= CLEANUP_INTERVAL) {
             cleanupTickCounter = 0;
@@ -125,13 +121,12 @@ public class ElementDamageHandler {
     /** NeoForge priority and the numeric callback priorities are separate ordering systems. */
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onLivingHurt(LivingDamageEvent.Pre event) {
-        if (isProcessingDamage()) return;
-        event.setNewDamage(
-                processDamageWithPriority(
-                        event.getEntity(),
-                        event.getSource(),
-                        event.getOriginalDamage(),
-                        event.getNewDamage()));
+        ElementDamageProcessor.beforeDamage(event);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onDamageApplied(LivingDamageEvent.Post event) {
+        ElementDamageProcessor.afterDamage(event);
     }
 
     @SubscribeEvent
@@ -158,6 +153,7 @@ public class ElementDamageHandler {
     }
 
     private static void clearTransientState() {
+        ElementDamageProcessor.clearPending();
         ResonanceHandler.clear();
         ResonanceAccumulator.clear();
         WeaponStageTracker.clear();

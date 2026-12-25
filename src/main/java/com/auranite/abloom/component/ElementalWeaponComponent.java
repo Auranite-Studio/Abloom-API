@@ -76,53 +76,27 @@ public class ElementalWeaponComponent {
     }
 
     public static Optional<IElementalType> getElement(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return Optional.empty();
-
-        CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
-        if (customData == null) return Optional.empty();
-
-        String typeName = customData.copyTag().getString(ELEMENT_TYPE_KEY);
-        return Optional.ofNullable(IElementalType.byName(typeName).orElse(null));
+        return Optional.ofNullable(snapshot(stack).element());
     }
 
     public static float getAccumMultiplier(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return 1.0f;
-
-        CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
-        if (customData == null) return 1.0f;
-
-        return customData.copyTag().getFloat(ACCUM_POINTS_KEY);
+        return snapshot(stack).accumulation();
     }
 
     public static float getCritChance(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return 0.0f;
-
-        CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
-        if (customData == null) return 0.0f;
-
-        return customData.copyTag().getFloat(CRIT_CHANCE_KEY);
+        return snapshot(stack).chance();
     }
 
     public static float getCritDamage(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return 0.0f;
-
-        CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
-        if (customData == null) return 0.0f;
-
-        return customData.copyTag().getFloat(CRIT_DAMAGE_KEY);
+        return snapshot(stack).bonus();
     }
 
     public static float getResonanceFrequency(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return 0.0f;
-
-        CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
-        if (customData == null) return 0.0f;
-
-        return customData.copyTag().getFloat(RESONANCE_FREQUENCY_KEY);
+        return snapshot(stack).frequency();
     }
 
     public static boolean hasElement(ItemStack stack) {
-        return getElement(stack).isPresent();
+        return snapshot(stack).element() != null;
     }
 
     public static ItemStack removeElement(ItemStack stack) {

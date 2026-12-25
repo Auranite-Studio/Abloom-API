@@ -5,6 +5,8 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.profiling.InactiveProfiler;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
@@ -25,29 +27,34 @@ public final class AbloomDataReloadListener extends SimpleJsonResourceReloadList
             Map<ResourceLocation, JsonElement> customElements,
             ResourceManager resourceManager,
             ProfilerFiller profiler) {
-        // Resource reload listeners also run on the client. In an integrated server both sides
-        // share these static registries, so a client reload must not clear server datapack data.
-        // The server thread check also works during initial server startup, before the lifecycle
-        // hook has published the current server instance.
         if (Thread.currentThread().getThreadGroup() != SidedThreadGroups.SERVER) return;
+        if (ServerLifecycleHooks.getCurrentServer() == null) return;
+        PacketDistributor.sendToAllPlayers(publish(customElements, resourceManager));
+    }
 
-        var weapons =
-                DatapackJsonResources.read(resourceManager, ElementalWeaponProvider.DATAPACK_PATH);
-        var armor =
-                DatapackJsonResources.read(resourceManager, ArmorResistanceProvider.DATAPACK_PATH);
-        SyncAbloomDataMessage syncMessage =
-                SyncAbloomDataMessage.fromJsonResources(customElements, weapons, armor);
+    /** WorldLoader may prepare the initial server resources on the launcher or render thread.
+     * Publish them on the server thread before levels load and before the first player logs in. */
+    public static void loadInitial(MinecraftServer server) {
+        var resources = server.getResourceManager();
+        var elements = new AbloomDataReloadListener().prepare(resources, InactiveProfiler.INSTANCE);
+        publish(elements, resources);
+    }
 
-        CustomElementProvider.loadFromJsonResources(customElements);
+    private static SyncAbloomDataMessage publish(Map<ResourceLocation, JsonElement> customElements,
+            ResourceManager resources) {
+        var weapons = DatapackJsonResources.read(resources, ElementalWeaponProvider.DATAPACK_PATH);
+        var armor = DatapackJsonResources.read(resources, ArmorResistanceProvider.DATAPACK_PATH);
+        var snapshot = SyncAbloomDataMessage.fromJsonResources(customElements, weapons, armor);
+        install(customElements, weapons, armor);
+        SyncAbloomDataMessage.setActive(snapshot);
+        return snapshot;
+    }
+
+    /** Server and remote clients share the same dependency order. */
+    public static void install(Map<ResourceLocation, JsonElement> elements,
+            Map<ResourceLocation, JsonElement> weapons, Map<ResourceLocation, JsonElement> armor) {
+        CustomElementProvider.loadFromJsonResources(elements);
         ElementalWeaponProvider.loadFromJsonResources(weapons);
         ArmorResistanceProvider.loadFromJsonResources(armor);
-        SyncAbloomDataMessage.setActive(syncMessage);
-
-        // During initial world startup, the server reload can finish before its lifecycle hook
-        // is published. Keep the active snapshot for PlayerLoggedInEvent, but only broadcast
-        // immediately when a server already exists (for example, after /reload).
-        if (ServerLifecycleHooks.getCurrentServer() != null) {
-            PacketDistributor.sendToAllPlayers(syncMessage);
-        }
     }
 }

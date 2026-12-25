@@ -2,6 +2,9 @@ package com.auranite.abloom.handler;
 
 import com.auranite.abloom.component.ElementalWeaponComponent;
 import com.auranite.abloom.datapack.CustomElementData;
+import com.auranite.abloom.datapack.DatapackJsonResources;
+import com.auranite.abloom.datapack.ElementalWeaponProvider;
+import com.auranite.abloom.util.DamageModificationManager;
 import com.auranite.abloom.init.AbloomModAttachments;
 import com.auranite.abloom.init.AbloomModAttributes;
 import com.auranite.abloom.init.AbloomModEffects;
@@ -38,6 +41,14 @@ public class CombatGameTests {
     @GameTest(template = ROOM, batch = "reload", timeoutTicks = 600)
     public static void reloadOverrides(GameTestHelper test) throws IOException {
         var server = test.getLevel().getServer();
+        // The first world load must publish data even if no player ever runs /reload.
+        var initial = SyncAbloomDataMessage.getActive();
+        var resources = server.getResourceManager();
+        test.assertTrue(!initial.weapons().isEmpty() && !initial.armor().isEmpty(), "Missing startup snapshot");
+        test.assertValueEqual(initial.weapons().size(),
+                DatapackJsonResources.read(resources, "elemental_weapons").size(), "Initial weapon snapshot");
+        test.assertValueEqual(initial.armor().size(),
+                DatapackJsonResources.read(resources, "armor_resistances").size(), "Initial armor snapshot");
         var repo = server.getPackRepository();
         var original = List.copyOf(repo.getSelectedIds());
         var pack = Files.createTempDirectory(Files.createDirectories(
@@ -47,6 +58,11 @@ public class CombatGameTests {
         var json = data.resolve("fire_stick.json");
         var item = ResourceLocation.parse("abloom:fire_stick");
         try {
+            ElementalWeaponProvider.loadFromJsonResources(java.util.Map.of(item, JsonParser.parseString("""
+                    {"item":"abloom:fire_stick","base_element":"missing:unknown"}
+                    """)));
+            test.assertValueEqual(ElementalWeaponRegistry.getWeaponDataById(item).type(),
+                    ElementType.FIRE, "Invalid override must retain the bundled weapon");
             Files.createDirectories(data);
             Files.writeString(meta, """
                     {"pack":{"pack_format":48,"description":"Abloom reload test"}}
@@ -190,6 +206,86 @@ public class CombatGameTests {
             ElementalProjectileRegistry.registerProjectile(EntityType.ARROW, ElementType.ICE, 0, allowed);
             test.assertValueEqual(ElementalProjectileRegistry.getElementForEntity(arrow).orElseThrow(),
                     allowed ? ElementType.FIRE : ElementType.ICE, "Projectile override");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = ROOM)
+    public static void cancelledThreshold(GameTestHelper test) {
+        var target = test.spawn(EntityType.COW, 1, 1, 1);
+        var attacker = test.spawn(EntityType.ZOMBIE, 2, 1, 1);
+        attacker.setItemInHand(InteractionHand.MAIN_HAND, ElementalWeaponComponent.withElementAndAccum(
+                new ItemStack(Items.STICK), ElementType.FIRE, 50));
+        ElementDamageHandler.addElementPoints(target, ElementType.FIRE, 50);
+        float health = target.getHealth();
+        var source = attacker.damageSources().mobAttack(attacker);
+        DamageModificationManager.DamageModifier cancel = (victim, src, base, damage) -> victim == target ? 0 : damage;
+        DamageModificationManager.registerModifier(cancel);
+        try {
+            target.hurt(source, 1);
+            test.assertValueEqual(target.getHealth(), health, "Cancelled damage");
+            test.assertValueEqual(ElementDamageHandler.getElementPoints(target, ElementType.FIRE), 50,
+                    "Cancelled threshold must preserve points");
+            test.assertTrue(!target.hasEffect(AbloomModEffects.BURN), "Cancelled hit applied Burn");
+        } finally {
+            DamageModificationManager.unregisterModifier(cancel);
+        }
+        target.invulnerableTime = 0;
+        target.hurt(source, 1);
+        test.assertTrue(target.hasEffect(AbloomModEffects.BURN), "Next accepted hit must resonate");
+        test.succeed();
+    }
+
+    @GameTest(template = ROOM)
+    public static void absorbedDamage(GameTestHelper test) {
+        var target = test.spawn(EntityType.COW, 1, 1, 1);
+        target.addEffect(new MobEffectInstance(net.minecraft.world.effect.MobEffects.ABSORPTION, 200));
+        float hp = target.getHealth();
+        ElementDamageHandler.dealElementDamage(target, ElementType.FIRE, 1, 100);
+        test.assertValueEqual(target.getHealth(), hp, "Absorption should block health damage");
+        test.assertTrue(!target.hasEffect(AbloomModEffects.BURN), "Absorbed direct damage applied Burn");
+        test.succeed();
+    }
+
+    @GameTest(template = ROOM)
+    public static void projectileInheritance(GameTestHelper test) {
+        var projectile = test.spawn(EntityType.SPECTRAL_ARROW, 1, 2, 1);
+        var shooter = test.spawn(EntityType.ZOMBIE, 2, 1, 1);
+        shooter.setItemInHand(InteractionHand.MAIN_HAND,
+                ElementalWeaponComponent.withElement(new ItemStack(Items.STICK), ElementType.FIRE));
+        test.assertTrue(ElementalProjectileRegistry.applyElementToProjectile(projectile, shooter), "Inherit element");
+        shooter.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        test.assertValueEqual(ElementalProjectileRegistry.getElementForEntity(projectile).orElseThrow(),
+                ElementType.FIRE, "Keep launch-time element");
+        AbloomModAttachments.clearProjectileElement(projectile);
+        AbloomModAttachments.clearProjectileElement(projectile);
+        test.assertTrue(ElementalProjectileRegistry.getElementForEntity(projectile).isEmpty(), "Clear attachment");
+        test.succeed();
+    }
+
+    @GameTest(template = ROOM)
+    public static void stagedOverride(GameTestHelper test) {
+        var data = CustomElementData.fromJson(JsonParser.parseString("""
+                {"element_id":"abloomtest:override","override_damage_types":["minecraft:mob_attack"]}
+                """).getAsJsonObject());
+        CustomElementRegistry.replaceDatapackElements(List.of(data));
+        try {
+            var custom = IElementalType.byName("abloomtest:override").orElseThrow();
+            var target = test.spawn(EntityType.COW, 1, 1, 1);
+            var attacker = test.spawn(EntityType.ZOMBIE, 2, 1, 1);
+            attacker.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+            attacker.getAttribute(AbloomModAttributes.CRIT_CHANCE).setBaseValue(-1);
+            var source = attacker.damageSources().mobAttack(attacker);
+            float hp = target.getHealth();
+            target.hurt(source, 1);
+            target.invulnerableTime = 0;
+            target.hurt(source, 1);
+            test.assertTrue(Math.abs(hp - target.getHealth() - 0.7f) < 0.001f, "Retain both stage multipliers");
+            test.assertValueEqual(ElementDamageHandler.getElementPoints(target, custom), 2, "Use custom override");
+            test.assertValueEqual(ElementDamageHandler.getElementPoints(target, ElementType.PHYSICAL), 0,
+                    "Stage element incorrectly replaced the override");
+        } finally {
+            CustomElementRegistry.clearDatapackElements();
         }
         test.succeed();
     }

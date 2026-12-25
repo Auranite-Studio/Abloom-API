@@ -6,7 +6,6 @@ import com.auranite.abloom.util.IElementalType;
 
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.RandomSource;
@@ -35,20 +34,39 @@ public class DamageNumbersImpl implements DamageNumbersHandler {
     }
 
     private void initDefaultColors() {
-        damageColors.put("FIRE", 0xFF5500);
-        damageColors.put("PHYSICAL", 0xC0C0C0);
-        damageColors.put("WIND", 0x00FFFF);
-        damageColors.put("WATER", 0x0080FF);
-        damageColors.put("EARTH", 0x8B4513);
-        damageColors.put("ICE", 0x00BFFF);
-        damageColors.put("ELECTRIC", 0xFF19FF);
-        damageColors.put("ENERGY", 0xFFFF00);
-        damageColors.put("NATURAL", 0x32CD32);
-        damageColors.put("QUANTUM", 0x9400D3);
-        damageColors.put("ETHER", 0x24B3A7);
-        damageColors.put("LIGHT", 0xFFF1A5);
-        damageColors.put("SHADOW", 0x4B0082);
-        damageColors.put("PRISMATIC", 0xFFFFFF);
+        for (var type : com.auranite.abloom.util.ElementType.values()) {
+            damageColors.put(type.name(), com.auranite.abloom.handler.ElementDamageHandler.getDamageColor(type) & 0xFFFFFF);
+        }
+    }
+
+    void clearParticles() {
+        particles.clear();
+        statusTextOffsets.clear();
+        TextParticle.clearVisible();
+    }
+
+    private static boolean visible(Minecraft client, Entity entity) {
+        return entity != null && client.player != null && client.level == entity.level()
+                && entity.distanceToSqr(client.player) <= AbloomConfig.getDamageNumberSpawnRadiusSq();
+    }
+
+    private void show(Minecraft client, Entity entity, float amount, String suffix, Color color,
+            boolean prismatic, boolean broken) {
+        int limit = switch (client.options.particles().get()) {
+            case ALL -> 256;
+            case DECREASED -> 64;
+            case MINIMAL -> 16;
+        };
+        while (particles.size() >= limit) particles.removeFirst().remove();
+        var particle = createDamageParticle(client.level, entity, client.gameRenderer.getMainCamera());
+        String text = String.format("%.1f", amount);
+        if (text.endsWith(".0")) text = text.substring(0, text.length() - 2);
+        particle.setText(text + suffix);
+        particle.setColor(color);
+        particle.setPrismatic(prismatic);
+        particle.setBreak(broken);
+        particles.addLast(particle);
+        client.particleEngine.add(particle);
     }
 
     private static TextParticle createDamageParticle(
@@ -80,76 +98,12 @@ public class DamageNumbersImpl implements DamageNumbersHandler {
     @Override
     public void onEntityHealthChange(
             @NotNull LivingEntity entity, float oldHealth, float newHealth) {
-        if (!AbloomConfig.areDamageNumbersEnabled()) {
-            return;
-        }
-
+        var client = Minecraft.getInstance();
         float damage = oldHealth - newHealth;
-        if (damage <= 0.0F) {
-            return;
-        }
-
-        Minecraft client = Minecraft.getInstance();
-
-        // Skip if entity is player and player damage is not shown
-        if (entity == client.player && !AbloomConfig.areDamageNumbersEnabled()) {
-            return;
-        }
-
-        ClientLevel world = client.level;
-        if (world == null || world != entity.level()) {
-            return;
-        }
-
-        // Check distance from config
-        if (entity.distanceToSqr(client.player) > AbloomConfig.getDamageNumberSpawnRadiusSq()) {
-            return;
-        }
-
-        // Get particle limit based on settings
-        int particleLimit;
-        switch ((ParticleStatus) client.options.particles().get()) {
-            case ALL -> particleLimit = 256;
-            case DECREASED -> particleLimit = 64;
-            case MINIMAL -> particleLimit = 16;
-            default -> particleLimit = 64;
-        }
-
-        // Remove old particles if limit exceeded
-        while (this.particles.size() >= particleLimit) {
-            TextParticle particle = this.particles.poll();
-            if (particle != null) {
-                particle.remove();
-            }
-        }
-
-        TextParticle particle =
-                createDamageParticle(world, entity, client.gameRenderer.getMainCamera());
-
-        // Format damage text
-        String text = String.format("%.1f", damage);
-        if (text.endsWith(".0")) {
-            text = text.substring(0, text.length() - 2);
-        }
-        particle.setText(text);
-
-        // Set color based on damage amount
-        if (damage >= 16.0F) {
-            particle.setColor(new Color(1.0F, 0.0F, 0.0F, 1.0F));
-        } else if (damage >= 8.0F) {
-            Color md = new Color(1.0F, 0.0F, 0.0F, 1.0F);
-            Color lg = new Color(1.0F, 0.0F, 0.0F, 1.0F);
-            particle.setColor(Color.lerp(md, lg, (damage - 8.0F) / 8.0F));
-        } else if (damage >= 2.0F) {
-            Color sm = new Color(1.0F, 0.67F, 0.0F, 1.0F);
-            Color md = new Color(1.0F, 0.0F, 0.0F, 1.0F);
-            particle.setColor(Color.lerp(sm, md, (damage - 2.0F) / 6.0F));
-        } else {
-            particle.setColor(new Color(1.0F, 0.67F, 0.0F, 1.0F));
-        }
-
-        this.particles.add(particle);
-        client.particleEngine.add(particle);
+        if (damage <= 0 || !AbloomConfig.areDamageNumbersEnabled() || !visible(client, entity)) return;
+        var color = Color.lerp(new Color(1f, 0.67f, 0f, 1f), new Color(1f, 0f, 0f, 1f),
+                Math.clamp((damage - 2f) / 6f, 0f, 1f));
+        show(client, entity, damage, "", color, false, false);
     }
 
     @Override
@@ -162,112 +116,25 @@ public class DamageNumbersImpl implements DamageNumbersHandler {
             boolean hasBreak,
             boolean isMultiCrit,
             float resistancePercent) {
-        if (!AbloomConfig.areDamageNumbersEnabled()) {
-            return;
-        }
-
-        Minecraft client = Minecraft.getInstance();
-        ClientLevel world = client.level;
-        if (world == null) {
-            return;
-        }
-
-        Entity entity = world.getEntity(entityId);
-        if (entity == null || !entity.isAlive()) {
-            return;
-        }
-
-        // Check distance from config
-        if (entity.distanceToSqr(client.player) > AbloomConfig.getDamageNumberSpawnRadiusSq()) {
-            return;
-        }
-
-        // Get particle limit
-        int particleLimit;
-        switch ((ParticleStatus) client.options.particles().get()) {
-            case ALL -> particleLimit = 256;
-            case DECREASED -> particleLimit = 64;
-            case MINIMAL -> particleLimit = 16;
-            default -> particleLimit = 64;
-        }
-
-        // Remove old particles if limit exceeded
-        while (this.particles.size() >= particleLimit) {
-            TextParticle particle = this.particles.poll();
-            if (particle != null) {
-                particle.remove();
-            }
-        }
-
-        TextParticle particle =
-                createDamageParticle(world, entity, client.gameRenderer.getMainCamera());
-
-        // Format damage text
-        String text = String.format("%.1f", damage);
-        if (text.endsWith(".0")) {
-            text = text.substring(0, text.length() - 2);
-        }
-        if (isMultiCrit) {
-            text += "!!!";
-        } else if (isCrit) {
-            text += "!!";
-        }
-        particle.setText(text);
-
-        // Set color based on resistance: pale (desaturated) if resistance >= 50%
-        if (resistancePercent >= 50.0f) {
-            // Pale/desaturated version of the element color
-            int r = (color >> 16) & 0xFF;
-            int g = (color >> 8) & 0xFF;
-            int b = color & 0xFF;
-            float pale = 0.35f;
-            particle.setColor(
-                    new Color(
-                            r / 255.0F * pale + 0.65f * 1.0F,
-                            g / 255.0F * pale + 0.65f * 1.0F,
-                            b / 255.0F * pale + 0.65f * 1.0F,
-                            1.0F));
-        } else if (color == -1 || (elementType != null && elementType.name().equals("PRISMATIC"))) {
-            // Prismatic - rainbow effect handled in particle render
-            particle.setColor(new Color(1.0F, 1.0F, 1.0F, 1.0F));
-            particle.setPrismatic(true);
-        } else {
-            int r = (color >> 16) & 0xFF;
-            int g = (color >> 8) & 0xFF;
-            int b = color & 0xFF;
-            particle.setColor(new Color(r / 255.0F, g / 255.0F, b / 255.0F, 1.0F));
-        }
-
-        // Set break shimmer from packet flag
-        if (hasBreak) {
-            particle.setBreak(true);
-        }
-
-        this.particles.add(particle);
-        client.particleEngine.add(particle);
+        var client = Minecraft.getInstance();
+        if (client.level == null || !AbloomConfig.areDamageNumbersEnabled()) return;
+        var entity = client.level.getEntity(entityId);
+        if (!visible(client, entity) || !entity.isAlive()) return;
+        boolean pale = resistancePercent >= 50f;
+        boolean prismatic = !pale && (color == -1 || elementType == com.auranite.abloom.util.ElementType.PRISMATIC);
+        var white = new Color(0xFFFFFFFF);
+        var tint = prismatic ? white : new Color(0xFF000000 | color);
+        if (pale) tint = Color.lerp(tint, white, 0.65f);
+        show(client, entity, damage, isMultiCrit ? "!!!" : isCrit ? "!!" : "", tint, prismatic, hasBreak);
     }
 
     @Override
     public void spawnStatusText(int entityId, @NotNull Component textComponent, int color) {
-        if (!AbloomConfig.areStatusTextsEnabled()) {
-            return;
-        }
-
         Minecraft client = Minecraft.getInstance();
         ClientLevel world = client.level;
-        if (world == null) {
-            return;
-        }
-
+        if (world == null || !AbloomConfig.areStatusTextsEnabled()) return;
         Entity entity = world.getEntity(entityId);
-        if (entity == null || !entity.isAlive()) {
-            return;
-        }
-
-        // Check distance from config
-        if (entity.distanceToSqr(client.player) > AbloomConfig.getDamageNumberSpawnRadiusSq()) {
-            return;
-        }
+        if (!visible(client, entity) || !entity.isAlive()) return;
 
         // Calculate vertical offset to prevent overlapping status texts
         double yOffset = DamageNumbersImpl.statusTextOffsets.getOrDefault(entityId, 0.0);
@@ -284,12 +151,7 @@ public class DamageNumbersImpl implements DamageNumbersHandler {
                         yOffset);
 
         particle.setText(textComponent.getString());
-        particle.setColor(
-                new Color(
-                        ((color >> 16) & 0xFF) / 255.0F,
-                        ((color >> 8) & 0xFF) / 255.0F,
-                        (color & 0xFF) / 255.0F,
-                        1.0F));
+        particle.setColor(new Color(0xFF000000 | color));
         particle.setStatusText(true);
         particle.setTargetEntityId(entityId);
 
@@ -324,7 +186,6 @@ public class DamageNumbersImpl implements DamageNumbersHandler {
         private double floatPhase = 0.0;
         private int originalColor = 0xFFFFFF;
         private int targetEntityId = -1;
-        private double spawnX, spawnY, spawnZ;
         private double verticalOffset = 0.0;
         private static final double STATUS_FLOAT_SPEED = 0.15;
         private static final double STATUS_FLOAT_AMPLITUDE = 0.02;
@@ -333,9 +194,6 @@ public class DamageNumbersImpl implements DamageNumbersHandler {
             super(world, pos, velocity);
             this.lifetime = 50;
             this.friction = 1.0F;
-            this.spawnX = pos.x;
-            this.spawnY = pos.y;
-            this.spawnZ = pos.z;
         }
 
         public StatusTextParticle(

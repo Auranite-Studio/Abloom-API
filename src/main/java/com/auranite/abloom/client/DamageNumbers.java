@@ -19,6 +19,10 @@ public class DamageNumbers {
         return INSTANCE.handler;
     }
 
+    static void clearParticles() {
+        if (INSTANCE != null && INSTANCE.handler instanceof DamageNumbersImpl numbers) numbers.clearParticles();
+    }
+
     public DamageNumbers(@NotNull Path configDir) {
         INSTANCE = this;
         this.handler = new DamageNumbersImpl();

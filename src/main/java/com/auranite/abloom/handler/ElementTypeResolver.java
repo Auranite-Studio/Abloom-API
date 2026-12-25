@@ -18,7 +18,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Resolves source, item and enchantment elements without advancing weapon stages. */
@@ -92,56 +91,36 @@ final class ElementTypeResolver {
                 component.frequency() + registered.resonanceFrequency());
     }
 
-    static IElementalType getElementTypeFromSource(DamageSource source, ElementalWeaponRegistry.WeaponData stats) {
-        Entity directEntity = source.getDirectEntity();
-        if (directEntity != null) {
-            Optional<IElementalType> projectileType =
-                    ElementalProjectileRegistry.getElementForEntity(directEntity);
-            if (projectileType.isPresent()) return projectileType.get();
-        }
+    record Attack(IElementalType type, ElementalWeaponRegistry.StageData stage, float accumulation) {}
 
-        Optional<ResourceLocation> damageTypeId =
-                source.typeHolder().unwrapKey().map(ResourceKey::location);
-        if (damageTypeId.isPresent()) {
-            Optional<IElementalType> customOverride =
-                    CustomElementRegistry.getElementForDamageType(damageTypeId.get());
-            if (customOverride.isPresent()) return customOverride.get();
-        }
-
-        if (source.getEntity() instanceof LivingEntity attacker) {
-            ItemStack weapon = attacker.getMainHandItem();
-            ResourceLocation weaponId = BuiltInRegistries.ITEM.getKey(weapon.getItem());
-            if (ElementalWeaponRegistry.hasStages(weaponId)) {
-                IElementalType baseType = ElementalWeaponRegistry.getBaseElement(weaponId);
-                if (baseType != null) return baseType;
-                var stages = ElementalWeaponRegistry.getStages(weaponId);
-                if (!stages.isEmpty()) return stages.get(0).element();
+    /** Projectile, damage override, stage, weapon and vanilla fallback. Enchantments apply last. */
+    static Attack resolve(LivingEntity target, LivingEntity attacker, DamageSource source,
+            ElementalWeaponRegistry.WeaponData stats) {
+        Entity direct = source.getDirectEntity();
+        var projectile = ElementalProjectileRegistry.getElementForEntity(direct);
+        var stage = projectile.isPresent() ? null : WeaponStageTracker.nextStage(attacker, target);
+        IElementalType type = projectile.orElseGet(() -> source.typeHolder().unwrapKey()
+                .map(ResourceKey::location).flatMap(CustomElementRegistry::getElementForDamageType)
+                .orElseGet(() -> stage != null ? stage.element() : weaponOrDamage(stats, source)));
+        var enchantment = getOverrideFromEnchantments(attacker);
+        float points = stage != null ? stage.accumulation() : stats.accumulationMultiplier();
+        if (projectile.isPresent()) {
+            // Registered zero means the projectile uses the shooter's weapon accumulation.
+            float registered = ElementalProjectileRegistry.getAccumulationMultiplierForEntity(direct).orElse(0f);
+            if (registered != 0) points = registered;
+            else if (attacker != null) {
+                var id = BuiltInRegistries.ITEM.getKey(attacker.getMainHandItem().getItem());
+                if (ElementalWeaponRegistry.hasStages(id)) points = ElementalWeaponRegistry.getTotalAccumulationMultiplier(id);
             }
-            IElementalType weaponType = stats.type();
-            if (weaponType != null) return weaponType;
         }
-
-        String messageId = source.type().msgId();
-        if (messageId == null) return null;
-        Optional<? extends IElementalType> type = IElementalType.byDamageTypeId(messageId);
-        if (type.isPresent()) return type.get();
-        return ElementType.fromVanillaDamageType(messageId);
+        return new Attack(enchantment != null ? enchantment : type, stage, points);
     }
 
-    static float getAccumulation(DamageSource source, ElementalWeaponRegistry.StageData stage,
-            ElementalWeaponRegistry.WeaponData stats) {
-        if (source.getDirectEntity() != null) {
-            float projectile = ElementalProjectileRegistry.getAccumulationMultiplierForEntity(
-                    source.getDirectEntity()).orElse(0.0f);
-            if (projectile != 0) return projectile;
-        }
-        if (stage != null) return stage.accumulation();
-        if (source.getEntity() instanceof LivingEntity attacker) {
-            var id = BuiltInRegistries.ITEM.getKey(attacker.getMainHandItem().getItem());
-            if (ElementalWeaponRegistry.hasStages(id)) {
-                return ElementalWeaponRegistry.getTotalAccumulationMultiplier(id);
-            }
-        }
-        return stats.accumulationMultiplier();
+    private static IElementalType weaponOrDamage(ElementalWeaponRegistry.WeaponData stats, DamageSource source) {
+        if (stats.type() != null) return stats.type();
+        String id = source.type().msgId();
+        if (id == null) return null;
+        var type = IElementalType.byDamageTypeId(id);
+        return type.isPresent() ? type.get() : ElementType.fromVanillaDamageType(id);
     }
 }
