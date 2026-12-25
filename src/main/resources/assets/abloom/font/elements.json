@@ -1,5 +1,6 @@
 {
   "providers": [
+    {"type":"space", "advances":{"\uE00E":9}},
     {"type":"bitmap", "file":"abloom:mob_effect/fire_resonance.png",      "height":8, "ascent":7, "chars":["\uE000"]},
     {"type":"bitmap", "file":"abloom:mob_effect/physical_resonance.png",  "height":8, "ascent":7, "chars":["\uE001"]},
     {"type":"bitmap", "file":"abloom:mob_effect/wind_resonance.png",      "height":8, "ascent":7, "chars":["\uE002"]},

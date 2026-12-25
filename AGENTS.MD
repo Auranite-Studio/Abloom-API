@@ -165,7 +165,7 @@ points = round(round((int)baseAccumulation + effectiveAccum) × max(0.001, 1 - R
 
 Персональные группы `<ELEMENT>_*` зарегистрированы для 13 элементов, без `PRISMATIC`. Custom-элементы используют атрибуты своего `base_element` либо ищут `<namespace>:<path>_<suffix>`; JSON сам не регистрирует новые Minecraft-атрибуты.
 
-`AbloomModEffects` содержит **21 игровой эффект** и **14** отдельных `PlaceholderResonanceEffect` для иконок. Основные эффекты из документации реализованы через классы `effect/`:
+`AbloomModEffects` содержит **21 игровой эффект** без отдельных эффектов для иконок. Основные эффекты из документации реализованы через классы `effect/`:
 
 - `burn`: поджигает цель; при воде/дожде/замерзании использует отдельный FIRE-урон. `freeze`: увеличивает `ticksFrozen`, после полного замерзания наносит ICE-урон раз в 20 тиков.
 - `stun`: уменьшает скорость движения, атаку, скорость атаки и прыжок через ванильные атрибуты. `shock`: `-40%` скорости атаки и `-0.4 DMG_BONUS` на первом уровне.
@@ -237,7 +237,7 @@ data/<namespace>/damage_type/<name>.json
     "effect": "abloom:burn",
     "config": { "duration": 240, "amplifier": 0 }
   },
-  "resonance_display_effect": "abloom:fire_resonance"
+  "icon": "yourmod:textures/element/blue_fire.png"
 }
 ```
 
@@ -245,7 +245,7 @@ data/<namespace>/damage_type/<name>.json
 - `base_element` используется в атрибутах custom-элемента и как default для резонансного множителя. Без явного `resonance_dmg_multiplier` используется множитель встроенного base element либо `1.0`, если подходящего встроенного base нет. Явное значение имеет приоритет.
 - Если задан `resonance_effect`, обязательны существующий ID эффекта и `config` с `duration > 0`, `amplifier >= 0`. JSON не создаёт новый `MobEffect`; его должен зарегистрировать соответствующий мод. `can_resonance_accumulation=false` отключает накопление, включая `addElementPoints(...)`, пороговый резонанс и shattered resonance. Проверка сосредоточена в `ResonanceHandler.canResonate(...)`.
 - `override_damage_types` сопоставляет namespaced ID входящего damage type с элементом. Сгенерированный ID самого custom-элемента — `<namespace>:<path>_dmg`; описание custom-элемента само не создаёт запись Minecraft damage type.
-- Иконка выбирается среди уже зарегистрированных эффектов: built-in auto-generated resonance effect; у custom — явный `resonance_display_effect`, затем auto-generated `<namespace>:<path>_resonance`, затем эффект из `resonance_effect`, иначе цветной квадрат. Новые `MobEffect` динамически не регистрируются.
+- Подсказки и резонанс над мобами используют одну PNG. Встроенные пути в `font/elements.json` и `ElementIconTextures.builtin` должны совпадать. Порядок для пользовательских элементов — `tooltip_icon`, `icon`, автопоиск по ID, устаревшие `resonance_icon` и `resonance_display_effect` как пути к PNG, затем базовый элемент. Без текстуры остаются текст подсказки и цветной квадрат над мобом.
 - Для собственных текстов используйте translation keys и добавляйте их в ресурсы языка своего мода. Установленный датапак проверяйте в каталоге мира `datapacks/`, через `/reload` и сообщения providers в логах.
 
 ## Клиент и сеть

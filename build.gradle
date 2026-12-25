@@ -62,4 +62,6 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.named('test') {
     useJUnitPlatform()
+    inputs.dir('examples/element-icons')
+    systemProperty 'abloom.iconExamples', file('examples/element-icons').absolutePath
 }

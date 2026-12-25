@@ -6,16 +6,13 @@ import com.auranite.abloom.client.ResonanceDisplayUtil;
 import com.auranite.abloom.registries.CustomElementRegistry;
 import com.auranite.abloom.network.ClientEntityEffectsStorage;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.Font.DisplayMode;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffect;
@@ -24,7 +21,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 import org.joml.AxisAngle4f;
-import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
 import java.util.ArrayList;
@@ -37,7 +33,6 @@ public class EffectRenderUtil {
     private static final float ICON_BASE_SIZE = 10.0F;
     private static final float ICON_SPACING = 2.0F;
     private static final float SCALE_FACTOR = 0.0267F;
-    private static final float BACKGROUND_OPACITY = 0.25F;
     private static final float TEXT_SCALE = 0.5F;
     private static final int WARNING_THRESHOLD_SECONDS = 5;
     private static final int THRESHOLD = com.auranite.abloom.handler.ElementDamageHandler.getThreshold();
@@ -195,8 +190,7 @@ public class EffectRenderUtil {
             iconPose.mulPose(basePoseStack.last().pose());
             iconPose.translate(iconX, rowY, 0.0F);
 
-            drawBackground(iconPose, font, buffers);
-            drawElementIcon(iconPose, type, halfSize, buffers, minecraft);
+            ResonanceDisplayUtil.drawElementIcon(iconPose, type, halfSize, buffers, minecraft);
 
             if (data.effect != null) {
                 // Active effect: percentage above, duration below
@@ -208,48 +202,6 @@ public class EffectRenderUtil {
                 drawResonanceBelow(iconPose, halfSize, data.points, font, buffers);
             }
         }
-    }
-
-    private static void drawBackground(PoseStack poseStack, Font font, MultiBufferSource buffers) {
-        font.drawInBatch(
-                "",
-                0.0F,
-                0.0F,
-                Float.floatToIntBits(BACKGROUND_OPACITY) << 24,
-                false,
-                poseStack.last().pose(),
-                buffers,
-                DisplayMode.SEE_THROUGH,
-                0,
-                15728880);
-    }
-
-    private static void drawSprite(
-            PoseStack poseStack,
-            TextureAtlasSprite sprite,
-            float halfSize,
-            MultiBufferSource buffers) {
-        // Match the depth test and lighting of the labels drawn with DisplayMode.NORMAL.
-        VertexConsumer buffer = buffers.getBuffer(RenderType.text(sprite.atlasLocation()));
-        Matrix4f matrix = poseStack.last().pose();
-
-        float u0 = sprite.getU0(), u1 = sprite.getU1(), v0 = sprite.getV0(), v1 = sprite.getV1();
-        buffer.addVertex(matrix, -halfSize, -halfSize, 0.0F)
-                .setColor(1.0F, 1.0F, 1.0F, 1.0F)
-                .setUv(u0, v0)
-                .setUv2(240, 240);
-        buffer.addVertex(matrix, -halfSize, halfSize, 0.0F)
-                .setColor(1.0F, 1.0F, 1.0F, 1.0F)
-                .setUv(u0, v1)
-                .setUv2(240, 240);
-        buffer.addVertex(matrix, halfSize, halfSize, 0.0F)
-                .setColor(1.0F, 1.0F, 1.0F, 1.0F)
-                .setUv(u1, v1)
-                .setUv2(240, 240);
-        buffer.addVertex(matrix, halfSize, -halfSize, 0.0F)
-                .setColor(1.0F, 1.0F, 1.0F, 1.0F)
-                .setUv(u1, v0)
-                .setUv2(240, 240);
     }
 
     private static void drawResonanceAbove(
@@ -310,35 +262,6 @@ public class EffectRenderUtil {
                 DisplayMode.NORMAL,
                 0,
                 15728880);
-    }
-
-    private static void drawElementIcon(
-            PoseStack poseStack,
-            IElementalType type,
-            float halfSize,
-            MultiBufferSource buffers,
-            Minecraft minecraft) {
-        var holder = ResonanceDisplayUtil.resolveIcon(type);
-        if (holder != null) {
-            var sprite = minecraft.getMobEffectTextures().get(holder);
-            if (sprite != null) {
-                drawSprite(poseStack, sprite, halfSize, buffers);
-                return;
-            }
-        }
-        // Fallback: colored square
-        int color = com.auranite.abloom.handler.ElementDamageHandler.getDamageColor(type);
-        float r = ((color >> 16) & 0xFF) / 255.0F;
-        float g = ((color >> 8) & 0xFF) / 255.0F;
-        float b = (color & 0xFF) / 255.0F;
-        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(r, g, b, 1.0F);
-        VertexConsumer buffer = buffers.getBuffer(RenderType.gui());
-        Matrix4f matrix = poseStack.last().pose();
-        buffer.addVertex(matrix, -halfSize, -halfSize, 0.0F).setColor(r, g, b, 1.0F);
-        buffer.addVertex(matrix, -halfSize, halfSize, 0.0F).setColor(r, g, b, 1.0F);
-        buffer.addVertex(matrix, halfSize, halfSize, 0.0F).setColor(r, g, b, 1.0F);
-        buffer.addVertex(matrix, halfSize, -halfSize, 0.0F).setColor(r, g, b, 1.0F);
-        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     private static void drawResonanceBelow(

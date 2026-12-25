@@ -15,6 +15,7 @@ import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Style;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 
 import org.jetbrains.annotations.NotNull;
@@ -48,6 +49,7 @@ public class TextParticle extends Particle {
                                     }) {});
 
     private String text;
+    private ResourceLocation icon;
     private boolean isPrismatic = false;
     private boolean isBreak = false;
     private int ticksAlive = 0;
@@ -68,6 +70,10 @@ public class TextParticle extends Particle {
 
     public void setText(@NotNull String text) {
         this.text = text;
+    }
+
+    void setIcon(ResourceLocation icon) {
+        this.icon = icon;
     }
 
     public void setColor(@NotNull Color color) {
@@ -175,6 +181,10 @@ public class TextParticle extends Particle {
         textColor = (opacity << 24) | (textColor & 0x00FFFFFF);
 
         try {
+            if (icon != null) {
+                textX = (10f - textRenderer.width(boldComponent)) / 2f;
+                ElementIcons.draw(icon, matrix, textBuffers, textX - 10f, textY, 8f, opacity);
+            }
             textRenderer.drawInBatch(
                     boldComponent,
                     textX,

@@ -1,0 +1,5 @@
+{
+  "item": "minecraft:blaze_rod",
+  "base_element": "yourmod:void",
+  "accumulation_multiplier": 25
+}

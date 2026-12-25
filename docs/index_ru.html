@@ -363,7 +363,7 @@
             </tbody>
           </table>
         </div>
-        <p class="small">Кроме 21 игрового эффекта зарегистрированы 14 служебных эффектов для иконок резонанса. Эффекты вида <code>abloom:fire_resonance</code> нужны только для отображения; применение такого эффекта командой не запускает взрыв резонанса Огня.</p>
+        <p class="small">Abloom регистрирует 21 игровой эффект. Для накопления и активного резонанса над мобом используется та же PNG-текстура, что и в подсказке предмета. Встроенные иконки можно заменить в ресурс-паке по пути <code>assets/abloom/textures/mob_effect/&lt;элемент&gt;_resonance.png</code>.</p>
       </section>
 
       <section id="interactions" aria-labelledby="interactions-title">
@@ -644,6 +644,8 @@ D = текущий урон × доля урона стадии × (1 - R)
           <div class="code-header"><span>data/my_pack/elemental_types/blue_fire.json</span></div>
           <pre><code class="language-json">{
   "element_id": "my_pack:blue_fire",
+  "icon": "my_pack:textures/element/blue_fire.png",
+  "tooltip_icon": "my_pack:textures/element/blue_fire_small.png",
   "color": "0x4488FF",
   "element_translation_key": "element.my_pack.blue_fire",
   "resonance_translation_key": "resonance.my_pack.blue_fire",
@@ -656,8 +658,7 @@ D = текущий урон × доля урона стадии × (1 - R)
       "duration": 240,
       "amplifier": 0
     }
-  },
-  "resonance_display_effect": "abloom:fire_resonance"
+  }
 }</code></pre>
         </div>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Поля пользовательского элемента">
@@ -670,12 +671,15 @@ D = текущий урон × доля урона стадии × (1 - R)
               <tr><th scope="row"><code>resonance_dmg_multiplier</code></th><td>Явный множитель взрыва резонанса. Без него берётся множитель встроенного base element, иначе 1.0.</td></tr>
               <tr><th scope="row"><code>can_resonance_accumulation</code></th><td>По умолчанию true. Значение false отключает набор очков, обычный и расколотый взрывы резонанса этого элемента.</td></tr>
               <tr><th scope="row"><code>resonance_effect</code></th><td>Необязательный эффект. Если указан, обязательны существующий ID, <code>config.duration &gt; 0</code> и <code>config.amplifier &gt;= 0</code>. Длительность в тиках, amplifier 0 означает первый уровень.</td></tr>
-              <tr><th scope="row"><code>resonance_display_effect</code></th><td>ID уже зарегистрированного эффекта для иконки. Затем проверяются <code>&lt;namespace&gt;:&lt;path&gt;_resonance</code>, эффект резонанса и цветной квадрат.</td></tr>
+              <tr><th scope="row"><code>icon</code></th><td>Основная PNG-текстура. Если поле пропущено или файла нет, клиент ищет <code>assets/&lt;namespace&gt;/textures/element/&lt;path&gt;.png</code> по ID элемента.</td></tr>
+              <tr><th scope="row"><code>tooltip_icon</code></th><td>Общая PNG для подсказок и резонанса над мобами. Если её нет, клиент ищет <code>icon</code>, затем файл по ID элемента. Если ни один вариант не найден, используется иконка базового элемента. Без неё в подсказке остаётся текст, а над мобом виден квадрат цвета элемента.</td></tr>
+              <tr><th scope="row"><code>resonance_icon</code><br><code>resonance_display_effect</code></th><td>Устаревшие поля. Перед переходом к базовому элементу клиент проверяет эти варианты по порядку. ID эффекта читается как путь <code>textures/mob_effect/&lt;path&gt;.png</code> в его пространстве имён. Регистрировать эффект для иконки не нужно.</td></tr>
               <tr><th scope="row"><code>override_damage_types</code></th><td>Необязательный массив существующих ID типов урона, которые нужно сопоставить элементу, например <code>["minecraft:magic"]</code>.</td></tr>
               <tr><th scope="row"><code>element_translation_key</code><br><code>resonance_translation_key</code></th><td>Ключи имени элемента и текста резонанса. Переводы поставляются клиентским ресурс-паком или ресурсами мода.</td></tr>
             </tbody>
           </table>
         </div>
+        <p>Поместите PNG в ресурсы мода или клиентский ресурс-пак, например <code>assets/my_pack/textures/element/blue_fire.png</code>. Сервер передаёт только пути. Для обновления JSON выполните <code>/reload</code>, для текстур нажмите <kbd>F3 + T</kbd>. В клиентском конфиге <code>enableDamageIcons = true</code> включает основную иконку рядом с уроном. Если её нет, используется иконка базового элемента. По умолчанию настройка выключена.</p>
         <h3>Назначьте новый элемент оружию</h3>
         <p>Для проверки замените ранее созданный <code>blaze_rod.json</code> этим содержимым и выполните <code>/reload</code>:</p>
         <div class="code-block">
@@ -915,7 +919,7 @@ DamageModificationManager.registerModifier(
         </details>
         <details>
           <summary>Эффект применён командой, но резонансного удара не было</summary>
-          <p><code>/effect give</code> добавляет только эффект. Взрыв резонанса с усилением удара и пороговым эффектом срабатывает при достижении 100 очков в обработчике урона. Служебные эффекты <code>*_resonance</code> служат иконками и не запускают взрыв резонанса.</p>
+          <p><code>/effect give</code> добавляет только эффект. Взрыв резонанса с усилением удара и пороговым эффектом срабатывает при достижении 100 очков в обработчике урона.</p>
         </details>
         <details>
           <summary>Как проверить конфигурацию перед публикацией сборки</summary>

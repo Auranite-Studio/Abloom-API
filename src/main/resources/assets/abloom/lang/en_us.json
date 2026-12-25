@@ -1,4 +1,5 @@
 {
+  "abloom.config.enableDamageIcons": "Show element icons beside damage numbers",
   "death.attack.fire_dmg": "%1$s died",
   "death.attack.fire_dmg.item": "%1$s was killed by %2$s using %3$s",
   "death.attack.fire_dmg.player": "%1$s died whilst trying to escape %2$s",

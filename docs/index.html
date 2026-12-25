@@ -284,7 +284,7 @@ points = round(round((int) base accumulation + effective accumulation)
             <tr><th scope="row">Reflection · <code>abloom:reflection_buff</code><br>Attacker</th><td>Increases resonance accumulation by 10% per level (up to +30% at level 3). A Light resonance explosion grants this effect for 45 seconds at the level of Dispersion on the target; repeat applications refresh its duration.</td></tr>
           </tbody></table>
         </div>
-        <p class="small">In addition to 21 gameplay effects, the mod registers 14 helper effects for resonance icons. Effects such as <code>abloom:fire_resonance</code> are display-only placeholders; applying one directly does not trigger a Fire resonance explosion.</p>
+        <p class="small">Abloom registers 21 gameplay effects. Accumulation and active resonance above mobs use the same PNG as the item tooltip. To replace a built-in icon, override <code>assets/abloom/textures/mob_effect/&lt;element&gt;_resonance.png</code> in a resource pack.</p>
       </section>
 
       <section id="interactions" aria-labelledby="interactions-title">
@@ -495,6 +495,8 @@ D = current damage × stage damage multiplier × (1 - R)
         <p>A custom element has its own ID, color, resonance multiplier, and threshold effect. It can use an existing Minecraft or modded effect. This file defines <code>my_pack:blue_fire</code> with Fire-based attributes and Burn on resonance.</p>
         <div class="code"><div class="code-head"><span>data/my_pack/elemental_types/blue_fire.json</span></div><pre><code class="language-json">{
   "element_id": "my_pack:blue_fire",
+  "icon": "my_pack:textures/element/blue_fire.png",
+  "tooltip_icon": "my_pack:textures/element/blue_fire_small.png",
   "color": "0x4488FF",
   "element_translation_key": "element.my_pack.blue_fire",
   "resonance_translation_key": "resonance.my_pack.blue_fire",
@@ -504,8 +506,7 @@ D = current damage × stage damage multiplier × (1 - R)
   "resonance_effect": {
     "effect": "abloom:burn",
     "config": { "duration": 240, "amplifier": 0 }
-  },
-  "resonance_display_effect": "abloom:fire_resonance"
+  }
 }</code></pre></div>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Custom element JSON fields"><table><thead><tr><th scope="col">Field</th><th scope="col">Rules</th></tr></thead><tbody>
           <tr><th scope="row"><code>element_id</code></th><td>Required, namespaced ID. Use its full ID whenever referencing the custom element.</td></tr>
@@ -514,10 +515,13 @@ D = current damage × stage damage multiplier × (1 - R)
           <tr><th scope="row"><code>resonance_dmg_multiplier</code></th><td>Explicit resonance explosion multiplier. Otherwise uses the built-in base element's multiplier, or 1.0.</td></tr>
           <tr><th scope="row"><code>can_resonance_accumulation</code></th><td>Defaults to true. Setting it to false disables point gain and both normal and shattered resonance for this element.</td></tr>
           <tr><th scope="row"><code>resonance_effect</code></th><td>Optional effect. If specified, its ID must exist; <code>config.duration &gt; 0</code> and <code>config.amplifier &gt;= 0</code> are required. Duration is in ticks; amplifier 0 is level I.</td></tr>
-          <tr><th scope="row"><code>resonance_display_effect</code></th><td>ID of an already registered effect used for the icon. Fallbacks include <code>&lt;namespace&gt;:&lt;path&gt;_resonance</code>, the resonance effect, and a colored square.</td></tr>
+          <tr><th scope="row"><code>icon</code></th><td>Main PNG texture. If omitted or missing, the client looks for <code>assets/&lt;namespace&gt;/textures/element/&lt;path&gt;.png</code> using the element ID.</td></tr>
+          <tr><th scope="row"><code>tooltip_icon</code></th><td>Shared texture for item tooltips and resonance above mobs. If unavailable, the client tries <code>icon</code>, the automatic path, then the base element. Without a texture, the tooltip shows only text and a colored square appears above the mob.</td></tr>
+          <tr><th scope="row"><code>resonance_icon</code><br><code>resonance_display_effect</code></th><td>Legacy fallbacks, checked in this order before the base element. The effect ID maps to <code>textures/mob_effect/&lt;path&gt;.png</code> in its namespace. No effect registration is required.</td></tr>
           <tr><th scope="row"><code>override_damage_types</code></th><td>Optional array of existing damage type IDs to map to this element, e.g. <code>["minecraft:magic"]</code>.</td></tr>
           <tr><th scope="row"><code>element_translation_key</code><br><code>resonance_translation_key</code></th><td>Element-name and resonance-message keys. Supply their translations through client resource-pack or mod resources.</td></tr>
         </tbody></table></div>
+        <p>Supply PNGs in mod assets or a client resource pack, for example <code>assets/my_pack/textures/element/blue_fire.png</code>. The server sends only paths. Run <code>/reload</code> for JSON changes and press <kbd>F3 + T</kbd> for texture changes. Set <code>enableDamageIcons = true</code> in the client config to show the main or inherited icon beside damage numbers. This is off by default.</p>
         <h3>Assign the element to a weapon</h3>
         <p>Replace the earlier <code>blaze_rod.json</code> with this content and run <code>/reload</code>:</p>
         <div class="code"><div class="code-head"><span>data/my_pack/elemental_weapons/blaze_rod.json</span></div><pre><code class="language-json">{
@@ -703,7 +707,7 @@ DamageModificationManager.registerModifier(
           <p>Install a client resource pack containing <code>assets/&lt;namespace&gt;/lang/en_us.json</code> and check that the keys match. Server datapacks do not supply client translations. Use the full namespaced ID; ambiguous short names cannot be resolved.</p>
         </details>
         <details><summary>An effect was applied by command, but no resonance hit occurred</summary>
-          <p><code>/effect give</code> only applies the effect. The resonance explosion, including the damage multiplier and threshold effect, triggers when a damage event reaches 100 accumulation points. <code>*_resonance</code> helper effects are icons; they do not trigger a resonance explosion.</p>
+          <p><code>/effect give</code> only applies the effect. The resonance explosion, including the damage multiplier and threshold effect, triggers when a damage event reaches 100 accumulation points.</p>
         </details>
         <details><summary>How should I test changes before publishing a pack?</summary>
           <p>Compare normal hits and resonance explosions against a neutral target, then test a target with resistance and weakness. Check armor, stages after a pause, critical hits, Wetness, Windswept, and Prism. For a custom element, test its translation, effect, and icon.</p>

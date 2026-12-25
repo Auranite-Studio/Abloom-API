@@ -1,0 +1,8 @@
+{
+  "item": "minecraft:elytra",
+  "resistances": {
+    "yourmod:void": 0.15,
+    "yourmod:frost": -0.1,
+    "yourmod:ember": 0.05
+  }
+}

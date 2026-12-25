@@ -51,7 +51,7 @@ public class DamageNumbersImpl implements DamageNumbersHandler {
     }
 
     private void show(Minecraft client, Entity entity, float amount, String suffix, Color color,
-            boolean prismatic, boolean broken) {
+            boolean prismatic, boolean broken, @Nullable IElementalType type) {
         int limit = switch (client.options.particles().get()) {
             case ALL -> 256;
             case DECREASED -> 64;
@@ -62,6 +62,7 @@ public class DamageNumbersImpl implements DamageNumbersHandler {
         String text = String.format("%.1f", amount);
         if (text.endsWith(".0")) text = text.substring(0, text.length() - 2);
         particle.setText(text + suffix);
+        if (type != null && AbloomConfig.areDamageIconsEnabled()) particle.setIcon(ElementIcons.damage(type));
         particle.setColor(color);
         particle.setPrismatic(prismatic);
         particle.setBreak(broken);
@@ -103,7 +104,7 @@ public class DamageNumbersImpl implements DamageNumbersHandler {
         if (damage <= 0 || !AbloomConfig.areDamageNumbersEnabled() || !visible(client, entity)) return;
         var color = Color.lerp(new Color(1f, 0.67f, 0f, 1f), new Color(1f, 0f, 0f, 1f),
                 Math.clamp((damage - 2f) / 6f, 0f, 1f));
-        show(client, entity, damage, "", color, false, false);
+        show(client, entity, damage, "", color, false, false, null);
     }
 
     @Override
@@ -125,7 +126,7 @@ public class DamageNumbersImpl implements DamageNumbersHandler {
         var white = new Color(0xFFFFFFFF);
         var tint = prismatic ? white : new Color(0xFF000000 | color);
         if (pale) tint = Color.lerp(tint, white, 0.65f);
-        show(client, entity, damage, isMultiCrit ? "!!!" : isCrit ? "!!" : "", tint, prismatic, hasBreak);
+        show(client, entity, damage, isMultiCrit ? "!!!" : isCrit ? "!!" : "", tint, prismatic, hasBreak, elementType);
     }
 
     @Override

@@ -1,0 +1,16 @@
+{
+  "element_id": "yourmod:void",
+  "color": "0xA875FF",
+  "element_translation_key": "element.yourmod.void",
+  "base_element": "ETHER",
+  "icon": "yourmod:textures/element/void_main.png",
+  "tooltip_icon": "yourmod:textures/element/void_small.png",
+  "resonance_dmg_multiplier": 2.5,
+  "resonance_effect": {
+    "effect": "minecraft:weakness",
+    "config": {
+      "duration": 120,
+      "amplifier": 0
+    }
+  }
+}

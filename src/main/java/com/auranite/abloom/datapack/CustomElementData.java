@@ -45,7 +45,47 @@ public record CustomElementData(
         boolean canResonanceAccumulation,
         double resonanceDmgMultiplier,
         @Nullable ResonanceEffectConfig resonanceEffect,
-        @Nullable ResourceLocation resonanceDisplayEffect) {
+        @Nullable ResourceLocation resonanceDisplayEffect,
+        @Nullable ResourceLocation icon,
+        @Nullable ResourceLocation tooltipIcon,
+        @Nullable ResourceLocation resonanceIcon) {
+
+    /** Preserve the original constructor for integrations compiled before PNG icons. */
+    public CustomElementData(ResourceLocation elementId, ResourceLocation[] overrideDamageTypes,
+            int color, @Nullable String elementTranslationKey, @Nullable String resonanceTranslationKey,
+            @Nullable String baseElement, boolean canResonanceAccumulation, double resonanceDmgMultiplier,
+            @Nullable ResonanceEffectConfig resonanceEffect, @Nullable ResourceLocation resonanceDisplayEffect) {
+        this(elementId, overrideDamageTypes, color, elementTranslationKey, resonanceTranslationKey,
+                baseElement, canResonanceAccumulation, resonanceDmgMultiplier, resonanceEffect,
+                resonanceDisplayEffect, null, null, null);
+    }
+
+    public CustomElementData {
+        validateIcon("icon", icon);
+        validateIcon("tooltip_icon", tooltipIcon);
+        validateIcon("resonance_icon", resonanceIcon);
+    }
+
+    private static void validateIcon(String field, @Nullable ResourceLocation id) {
+        if (id == null) return;
+        String path = id.getPath();
+        if (!path.startsWith("textures/") || !path.endsWith(".png") || path.contains("//")
+                || path.contains("/../") || path.contains("/./")) {
+            throw new IllegalArgumentException("Invalid " + field + " texture: " + id);
+        }
+    }
+
+    private static @Nullable ResourceLocation parseIcon(JsonObject json, String field) {
+        JsonElement value = json.get(field);
+        if (value == null || value.isJsonNull()) return null;
+        if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
+            String path = value.getAsString();
+            ResourceLocation id = ResourceLocation.tryParse(path);
+            if (id != null && path.indexOf(':') > 0) return id;
+        }
+        throw new IllegalArgumentException("Expected namespace:textures/path.png in " + field);
+    }
+
     /** Configuration for the resonance effect triggered at 100 accumulation points. */
     public record ResonanceEffectConfig(ResourceLocation effect, int duration, int amplifier) {
         public ResonanceEffectConfig {
@@ -245,7 +285,10 @@ public record CustomElementData(
                 canResonanceAccumulation,
                 resonanceDmgMultiplier,
                 resonanceEffect,
-                resonanceDisplayEffect);
+                resonanceDisplayEffect,
+                parseIcon(json, "icon"),
+                parseIcon(json, "tooltip_icon"),
+                parseIcon(json, "resonance_icon"));
     }
 
     private static ResonanceEffectConfig parseResonanceEffect(JsonObject resonanceJson) {
@@ -314,6 +357,26 @@ public record CustomElementData(
         private double resonanceDmgMultiplier = 1.0;
         private ResonanceEffectConfig resonanceEffect = null;
         private ResourceLocation resonanceDisplayEffect = null;
+        private ResourceLocation icon;
+        private ResourceLocation tooltipIcon;
+        private ResourceLocation resonanceIcon;
+
+        public Builder icon(ResourceLocation texture) {
+            this.icon = texture;
+            return this;
+        }
+
+        public Builder tooltipIcon(ResourceLocation texture) {
+            this.tooltipIcon = texture;
+            return this;
+        }
+
+        /** @deprecated Use tooltipIcon for both tooltips and resonance indicators. */
+        @Deprecated
+        public Builder resonanceIcon(ResourceLocation texture) {
+            this.resonanceIcon = texture;
+            return this;
+        }
 
         public Builder elementId(ResourceLocation elementId) {
             this.elementId = elementId;
@@ -361,6 +424,8 @@ public record CustomElementData(
             return this;
         }
 
+        /** @deprecated Supply an icon PNG instead of a display effect ID. */
+        @Deprecated
         public Builder resonanceDisplayEffect(ResourceLocation resonanceDisplayEffect) {
             this.resonanceDisplayEffect = resonanceDisplayEffect;
             return this;
@@ -380,7 +445,10 @@ public record CustomElementData(
                     canResonanceAccumulation,
                     resonanceDmgMultiplier,
                     resonanceEffect,
-                    resonanceDisplayEffect);
+                    resonanceDisplayEffect,
+                    icon,
+                    tooltipIcon,
+                    resonanceIcon);
         }
     }
 }

@@ -1,0 +1,6 @@
+{
+  "element_id": "yourmod:frost",
+  "color": "0x74D8FF",
+  "element_translation_key": "element.yourmod.frost",
+  "resonance_dmg_multiplier": 2
+}

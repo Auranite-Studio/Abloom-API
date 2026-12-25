@@ -1,10 +1,7 @@
 package com.auranite.abloom.client;
 
-import com.auranite.abloom.AbloomMod;
 import com.auranite.abloom.registries.CustomElementRegistry;
-import com.auranite.abloom.util.ElementType;
 import com.auranite.abloom.handler.ElementDamageHandler;
-import com.auranite.abloom.handler.BuiltinResonance;
 import com.auranite.abloom.util.IElementalType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -14,9 +11,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.Font.DisplayMode;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Holder;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.Entity;
 
@@ -33,7 +28,6 @@ public class ResonanceDisplayUtil {
     private static final float ICON_SPACING = 2.0F;
     private static final float TEXT_SCALE = 0.5F;
     private static final float ROW_GAP = 4.0F;
-    private static final float BACKGROUND_OPACITY = 0.25F;
 
     /**
      * Renders accumulated resonance points below existing MobEffect icons. Must be called WHILE
@@ -110,9 +104,6 @@ public class ResonanceDisplayUtil {
                 iconPose.mulPose(poseStack.last().pose());
                 iconPose.translate(iconX, rowY, 0.0F);
 
-                // Draw background
-                drawBackground(iconPose, font, buffers);
-
                 // Draw element icon
                 drawElementIcon(iconPose, type, halfSize, buffers, minecraft);
 
@@ -122,93 +113,24 @@ public class ResonanceDisplayUtil {
         }
     }
 
-    private static void drawBackground(PoseStack poseStack, Font font, MultiBufferSource buffers) {
-        font.drawInBatch(
-                "",
-                0.0F,
-                0.0F,
-                Float.floatToIntBits(BACKGROUND_OPACITY) << 24,
-                false,
-                poseStack.last().pose(),
-                buffers,
-                DisplayMode.SEE_THROUGH,
-                0,
-                15728880);
-    }
-
-    private static void drawElementIcon(
+    public static void drawElementIcon(
             PoseStack poseStack,
             IElementalType type,
             float halfSize,
             MultiBufferSource buffers,
             Minecraft minecraft) {
-        try {
-            var effect = resolveIcon(type);
-            if (effect != null) {
-                var sprite = minecraft.getMobEffectTextures().get(effect);
-                if (sprite != null) {
-                    drawSprite(poseStack, sprite, halfSize, buffers);
-                    return;
-                }
-            }
-        } catch (RuntimeException failure) {
-            long now = net.minecraft.Util.getMillis();
-            if (now >= nextIconWarning) {
-                nextIconWarning = now + 60_000;
-                AbloomMod.LOGGER.warn("Failed to render resonance icon for {}", type.name(), failure);
-            }
+        var texture = ElementIcons.tooltip(type);
+        if (texture == null) {
+            drawColoredSquare(poseStack, halfSize, type, buffers);
+            return;
         }
-        drawColoredSquare(poseStack, halfSize, type, buffers);
+        ElementIcons.draw(texture, poseStack.last().pose(), buffers, -halfSize, -halfSize, halfSize * 2, 255);
     }
 
-    private static long nextIconWarning;
-
+    /** @deprecated Use {@link ElementIcons#tooltip(IElementalType)} for the actual PNG. */
+    @Deprecated
     public static Holder<MobEffect> resolveIcon(IElementalType type) {
-        if (type instanceof ElementType builtin) {
-            return CustomElementRegistry.getBuiltInResonanceDisplayEffect(builtin)
-                    .orElseGet(() -> BuiltinResonance.effectFor(builtin));
-        }
-        return CustomElementRegistry.getResonanceDisplayEffect(type)
-                .or(() -> CustomElementRegistry.getResonanceEffectConfig(type)
-                        .flatMap(config -> BuiltInRegistries.MOB_EFFECT.getOptional(config.effect()))
-                        .map(BuiltInRegistries.MOB_EFFECT::wrapAsHolder))
-                .orElse(null);
-    }
-
-    private static void drawSprite(
-            PoseStack poseStack,
-            TextureAtlasSprite sprite,
-            float halfSize,
-            MultiBufferSource buffers) {
-        RenderType renderType = RenderType.entityTranslucentCull(sprite.atlasLocation());
-        VertexConsumer buffer = buffers.getBuffer(renderType);
-        Matrix4f matrix = poseStack.last().pose();
-
-        float u0 = sprite.getU0(), u1 = sprite.getU1(), v0 = sprite.getV0(), v1 = sprite.getV1();
-        buffer.addVertex(matrix, -halfSize, -halfSize, 0.0F)
-                .setColor(1.0F, 1.0F, 1.0F, 1.0F)
-                .setUv(u0, v0)
-                .setUv1(0, 10)
-                .setUv2(240, 240)
-                .setNormal(0.0F, 0.0F, 1.0F);
-        buffer.addVertex(matrix, -halfSize, halfSize, 0.0F)
-                .setColor(1.0F, 1.0F, 1.0F, 1.0F)
-                .setUv(u0, v1)
-                .setUv1(0, 10)
-                .setUv2(240, 240)
-                .setNormal(0.0F, 0.0F, 1.0F);
-        buffer.addVertex(matrix, halfSize, halfSize, 0.0F)
-                .setColor(1.0F, 1.0F, 1.0F, 1.0F)
-                .setUv(u1, v1)
-                .setUv1(0, 10)
-                .setUv2(240, 240)
-                .setNormal(0.0F, 0.0F, 1.0F);
-        buffer.addVertex(matrix, halfSize, -halfSize, 0.0F)
-                .setColor(1.0F, 1.0F, 1.0F, 1.0F)
-                .setUv(u1, v0)
-                .setUv1(0, 10)
-                .setUv2(240, 240)
-                .setNormal(0.0F, 0.0F, 1.0F);
+        return CustomElementRegistry.getResonanceDisplayEffect(type).orElse(null);
     }
 
     private static void drawColoredSquare(
@@ -218,14 +140,12 @@ public class ResonanceDisplayUtil {
         float g = ((color >> 8) & 0xFF) / 255.0F;
         float b = (color & 0xFF) / 255.0F;
 
-        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(r, g, b, 1.0F);
         VertexConsumer buffer = buffers.getBuffer(RenderType.gui());
         Matrix4f matrix = poseStack.last().pose();
         buffer.addVertex(matrix, -halfSize, -halfSize, 0.0F).setColor(r, g, b, 1.0F);
         buffer.addVertex(matrix, -halfSize, halfSize, 0.0F).setColor(r, g, b, 1.0F);
         buffer.addVertex(matrix, halfSize, halfSize, 0.0F).setColor(r, g, b, 1.0F);
         buffer.addVertex(matrix, halfSize, -halfSize, 0.0F).setColor(r, g, b, 1.0F);
-        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     private static void drawPercentageText(

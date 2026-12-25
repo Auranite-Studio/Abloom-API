@@ -7,7 +7,7 @@
   "mixins": [
     "PlayerMixin"
   ],
-  "client": [],
+  "client": ["ClientTextTooltipMixin"],
   "injectors": {
     "defaultRequire": 1
   }

@@ -1,6 +1,7 @@
 package com.auranite.abloom.handler;
 
 import com.auranite.abloom.AbloomMod;
+import com.auranite.abloom.client.ElementIcons;
 import com.auranite.abloom.component.ElementalResistanceComponent;
 import com.auranite.abloom.init.AbloomModAttributes;
 import com.auranite.abloom.registries.ElementalWeaponRegistry;
@@ -22,7 +23,7 @@ import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import java.util.List;
 import java.util.Locale;
 
-@EventBusSubscriber(modid = AbloomMod.MODID)
+@EventBusSubscriber(modid = AbloomMod.MODID, value = net.neoforged.api.distmarker.Dist.CLIENT)
 public class ElementalTooltipHandler {
     private static final Style ICON_STYLE = Style.EMPTY
             .withFont(ResourceLocation.fromNamespaceAndPath(AbloomMod.MODID, "elements"))
@@ -91,8 +92,16 @@ public class ElementalTooltipHandler {
     }
 
     private static MutableComponent getElementText(IElementalType type) {
-        MutableComponent text = label(type, "elemental.tooltip.");
-        if (!(type instanceof ElementType element)) return text;
+        return withIcon(type, label(type, "elemental.tooltip."));
+    }
+
+    private static MutableComponent withIcon(IElementalType type, MutableComponent text) {
+        if (!(type instanceof ElementType element)) {
+            if (ElementIcons.tooltip(type) == null) return text;
+            // Reserve the icon width during vanilla wrapping, including translated stage lines.
+            return Component.empty().append(Component.literal("\uE00E")
+                    .setStyle(ICON_STYLE.withInsertion(type.name()))).append(" ").append(text);
+        }
 
         String glyph = switch (element) {
             case FIRE -> "\uE000";
@@ -125,7 +134,7 @@ public class ElementalTooltipHandler {
         values.forEach((type, resistance) -> {
             int percent = Math.round(resistance * 100);
             String amount = (percent > 0 ? " +" : " ") + percent + "%";
-            lines.add(label(type, "elemental.resistance.").append(Component.literal(amount)
+            lines.add(withIcon(type, label(type, "elemental.resistance.")).append(Component.literal(amount)
                     .withColor(percent >= 0 ? 0x00FF00 : 0xFF0000)));
         });
     }

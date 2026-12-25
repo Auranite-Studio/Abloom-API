@@ -1,0 +1,22 @@
+{
+  "item": "minecraft:stick",
+  "base_element": "yourmod:void",
+  "accumulation_multiplier": 25,
+  "stages": [
+    {
+      "element": "yourmod:void",
+      "accumulation_multiplier": 25,
+      "damage_multiplier": 1
+    },
+    {
+      "element": "yourmod:frost",
+      "accumulation_multiplier": 25,
+      "damage_multiplier": 1
+    },
+    {
+      "element": "yourmod:ember",
+      "accumulation_multiplier": 25,
+      "damage_multiplier": 1
+    }
+  ]
+}

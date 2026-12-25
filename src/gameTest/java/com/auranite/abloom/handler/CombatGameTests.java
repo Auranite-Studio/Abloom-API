@@ -16,6 +16,7 @@ import com.auranite.abloom.util.ElementType;
 import com.auranite.abloom.util.IElementalType;
 import com.google.gson.JsonParser;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
@@ -38,6 +39,18 @@ import java.util.List;
 public class CombatGameTests {
     private static final String ROOM = "bastion/treasure/extensions/empty";
 
+    @GameTest(template = ROOM)
+    public static void resonanceUsesOnlyGameplayEffects(GameTestHelper test) {
+        for (var type : ElementType.values()) {
+            var id = ResourceLocation.fromNamespaceAndPath("abloom",
+                    type.name().toLowerCase(java.util.Locale.ROOT) + "_resonance");
+            test.assertTrue(!BuiltInRegistries.MOB_EFFECT.containsKey(id), "Unexpected display effect " + id);
+            var effect = BuiltinResonance.effectFor(type);
+            test.assertValueEqual(BuiltinResonance.typeFor(effect), type, "Gameplay effect mapping");
+        }
+        test.succeed();
+    }
+
     @GameTest(template = ROOM, batch = "reload", timeoutTicks = 600)
     public static void reloadOverrides(GameTestHelper test) throws IOException {
         var server = test.getLevel().getServer();
@@ -56,6 +69,10 @@ public class CombatGameTests {
         var meta = pack.resolve("pack.mcmeta");
         var data = pack.resolve("data/abloom/elemental_weapons");
         var json = data.resolve("fire_stick.json");
+        var elements = data.resolveSibling("elemental_types");
+        var elementJson = elements.resolve("icon_test.json");
+        var element = ResourceLocation.parse("abloomtest:icon_test");
+        var texture = ResourceLocation.parse("abloomtest:textures/element/test.png");
         var item = ResourceLocation.parse("abloom:fire_stick");
         try {
             ElementalWeaponProvider.loadFromJsonResources(java.util.Map.of(item, JsonParser.parseString("""
@@ -64,6 +81,10 @@ public class CombatGameTests {
             test.assertValueEqual(ElementalWeaponRegistry.getWeaponDataById(item).type(),
                     ElementType.FIRE, "Invalid override must retain the bundled weapon");
             Files.createDirectories(data);
+            Files.createDirectories(elements);
+            Files.writeString(elementJson, """
+                    {"element_id":"abloomtest:icon_test","tooltip_icon":"abloomtest:textures/element/test.png"}
+                    """);
             Files.writeString(meta, """
                     {"pack":{"pack_format":48,"description":"Abloom reload test"}}
                     """);
@@ -74,6 +95,10 @@ public class CombatGameTests {
             var selected = new ArrayList<>(original);
             selected.add("file/" + pack.getFileName());
             server.reloadResources(selected).join();
+            test.assertValueEqual(CustomElementRegistry.byElementId(element).orElseThrow().tooltipIcon(),
+                    texture, "Dedicated server keeps the texture ID without loading client assets");
+            test.assertTrue(SyncAbloomDataMessage.getActive().customElements().stream()
+                    .anyMatch(resource -> resource.json().contains(texture.toString())), "Login snapshot includes the icon");
             test.assertValueEqual(ElementalWeaponRegistry.getWeaponDataById(item).type(),
                     ElementType.ICE, "Override installed");
             test.assertTrue(SyncAbloomDataMessage.getActive().weapons().stream()
@@ -81,6 +106,8 @@ public class CombatGameTests {
                             && resource.json().contains("ICE")), "Snapshot includes override");
         } finally {
             server.reloadResources(original).join();
+            Files.deleteIfExists(elementJson);
+            Files.deleteIfExists(elements);
             Files.deleteIfExists(json);
             Files.deleteIfExists(data);
             Files.deleteIfExists(data.getParent());
@@ -89,6 +116,9 @@ public class CombatGameTests {
             Files.deleteIfExists(pack);
             repo.reload();
         }
+        test.assertTrue(CustomElementRegistry.byElementId(element).isEmpty(), "Removed icon definition is gone");
+        test.assertTrue(SyncAbloomDataMessage.getActive().customElements().stream()
+                .noneMatch(resource -> resource.json().contains(texture.toString())), "No stale icons on reconnect");
         test.assertValueEqual(ElementalWeaponRegistry.getWeaponDataById(item).accumulationMultiplier(),
                 50f, "Bundled accumulation restored");
         test.succeed();

@@ -1,0 +1,6 @@
+{
+  "element_id": "yourmod:ember",
+  "color": "0xFF8050",
+  "element_translation_key": "element.yourmod.ember",
+  "base_element": "FIRE"
+}

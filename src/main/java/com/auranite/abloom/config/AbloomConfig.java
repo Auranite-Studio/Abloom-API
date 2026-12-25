@@ -24,6 +24,7 @@ public class AbloomConfig {
 
         // Damage Display Settings
         public final ModConfigSpec.BooleanValue enableDamageNumbers;
+        public final ModConfigSpec.BooleanValue enableDamageIcons;
         public final ModConfigSpec.BooleanValue enableStatusTexts;
         public final ModConfigSpec.IntValue damageNumberSpawnRadius;
 
@@ -46,6 +47,8 @@ public class AbloomConfig {
             this.enableDamageNumbers =
                     builder.translation("abloom.config.enableDamageNumbers")
                             .define("enableDamageNumbers", true);
+            this.enableDamageIcons = builder.comment("Show element icons beside damage numbers")
+                    .translation("abloom.config.enableDamageIcons").define("enableDamageIcons", false);
             this.enableStatusTexts =
                     builder.translation("abloom.config.enableStatusTexts")
                             .define("enableStatusTexts", true);
@@ -99,6 +102,7 @@ public class AbloomConfig {
     }
 
     private static volatile boolean cachedDamageNumbers = true;
+    private static volatile boolean cachedDamageIcons;
     private static volatile boolean cachedStatusTexts = true;
     private static volatile int cachedDamageNumberSpawnRadius = 48;
 
@@ -115,6 +119,10 @@ public class AbloomConfig {
 
     public static boolean areDamageNumbersEnabled() {
         return cachedDamageNumbers;
+    }
+
+    public static boolean areDamageIconsEnabled() {
+        return cachedDamageIcons;
     }
 
     public static boolean areStatusTextsEnabled() {
@@ -144,6 +152,7 @@ public class AbloomConfig {
         if (config.getSpec() == CLIENT_SPEC) {
             try {
                 cachedDamageNumbers = CLIENT_CONFIG.enableDamageNumbers.get();
+                cachedDamageIcons = CLIENT_CONFIG.enableDamageIcons.get();
                 cachedStatusTexts = CLIENT_CONFIG.enableStatusTexts.get();
                 cachedDamageNumberSpawnRadius = CLIENT_CONFIG.damageNumberSpawnRadius.get();
             } catch (IllegalStateException ignored) {
