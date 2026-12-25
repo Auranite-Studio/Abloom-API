@@ -119,7 +119,7 @@ final class ElementDamageProcessor {
                 damage *= ResonanceHandler.multiplier(type, frequency);
             }
             CritResult crit = CriticalHitCalculator.apply(attacker, Math.max(0, damage),
-                    resonance != Resonance.NONE, weapon);
+                    resonance != Resonance.NONE, weapon, target, type);
             for (var listener : ElementDamageHandler.LISTENERS) {
                 listener.onCriticalRoll(context, ElementDamageHandler.isCritical(crit),
                         ElementDamageHandler.isDoubleCritical(crit));

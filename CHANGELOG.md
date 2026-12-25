@@ -1,3 +1,7 @@
+**1.0 BETA 45**
+
+* Added ElementalCombatListener.modifyResonanceCritical to adjust critical chance and bonus before all resonance rolls, including standalone shattered explosions. Existing listeners retain their previous behavior.
+
 **1.0 BETA 44**
 
 * Added an `ElementalCombatListener.onCriticalRoll` overload so other mods can distinguish critical hits from double critical hits. Existing listeners remain compatible.

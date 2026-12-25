@@ -1,6 +1,8 @@
 package com.auranite.abloom.handler;
 
+import com.auranite.abloom.handler.ElementalCombatListener.ResonanceCritical;
 import com.auranite.abloom.init.AbloomModAttributes;
+import com.auranite.abloom.util.IElementalType;
 import com.auranite.abloom.registries.ElementalWeaponRegistry;
 
 import net.minecraft.util.RandomSource;
@@ -11,11 +13,11 @@ final class CriticalHitCalculator {
     private CriticalHitCalculator() {}
 
     static CritResult apply(LivingEntity attacker, float damage, boolean resonance) {
-        return apply(attacker, damage, resonance, ElementTypeResolver.weaponStats(attacker));
+        return apply(attacker, damage, resonance, ElementTypeResolver.weaponStats(attacker), null, null);
     }
 
     static CritResult apply(LivingEntity attacker, float damage, boolean resonance,
-            ElementalWeaponRegistry.WeaponData weapon) {
+            ElementalWeaponRegistry.WeaponData weapon, LivingEntity target, IElementalType type) {
         if (attacker == null) return new CritResult(damage, false, false);
 
         double chance;
@@ -27,6 +29,14 @@ final class CriticalHitCalculator {
             bonus =
                     ElementDamageAttributes.getValue(
                             attacker, AbloomModAttributes.RESONANCE_CRIT_DMG);
+            if (target != null && type != null && !ElementDamageHandler.LISTENERS.isEmpty()) {
+                var critical = new ResonanceCritical(chance, bonus);
+                for (var listener : ElementDamageHandler.LISTENERS) {
+                    critical = listener.modifyResonanceCritical(target, attacker, type, critical);
+                }
+                chance = critical.chance();
+                bonus = critical.bonus();
+            }
         } else {
             chance =
                     ElementDamageAttributes.getValue(attacker, AbloomModAttributes.CRIT_CHANCE)

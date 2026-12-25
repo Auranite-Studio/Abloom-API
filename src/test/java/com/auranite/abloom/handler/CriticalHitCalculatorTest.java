@@ -28,6 +28,18 @@ class CriticalHitCalculatorTest {
     }
 
     @Test
+    void defaultListenerPreservesResonanceRoll() {
+        var stats = new ElementalCombatListener.ResonanceCritical(1.0, 0.4);
+        var listener = new ElementalCombatListener() {};
+        var unchanged = listener.modifyResonanceCritical(null, null, null, stats);
+        assertEquals(stats, unchanged);
+        var result = CriticalHitCalculator.roll(RandomSource.create(0L), 10, unchanged.chance(), unchanged.bonus());
+        assertEquals(14.0f, result.damage());
+        assertTrue(result.isCrit());
+        assertFalse(result.isMultiCrit());
+    }
+
+    @Test
     void nullAttackerLeavesDamageUnchanged() {
         CritResult result = CriticalHitCalculator.apply(null, 7.5f, false);
 

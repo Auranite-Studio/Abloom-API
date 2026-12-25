@@ -103,7 +103,8 @@ final class ResonanceHandler {
         if (target == null || target.level().isClientSide || !canResonate(type)) return damage;
         float amplified = damage * multiplier(type, frequency);
         applyEffect(target, type, attacker, true);
-        return CriticalHitCalculator.apply(attacker, amplified, true).damage();
+        return CriticalHitCalculator.apply(attacker, amplified, true,
+                ElementTypeResolver.weaponStats(attacker), target, type).damage();
     }
 
     static void applyEffect(LivingEntity target, IElementalType type, LivingEntity attacker, boolean shattered) {

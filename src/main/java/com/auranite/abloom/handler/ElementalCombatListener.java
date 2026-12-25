@@ -24,6 +24,15 @@ public interface ElementalCombatListener {
     /** Force a shattered hit without consuming points or the Windswept cooldown. */
     default boolean forceShattered(Hit hit) { return false; }
 
+    record ResonanceCritical(double chance, double bonus) {}
+
+    /** Called before the roll for threshold, forced and standalone shattered explosions.
+     * Chance 1 guarantees a single critical. Bonus 0.4 adds 40% damage. */
+    default ResonanceCritical modifyResonanceCritical(LivingEntity target, LivingEntity attacker,
+            IElementalType type, ResonanceCritical current) {
+        return current;
+    }
+
     default void onCriticalRoll(Hit hit, boolean critical) {}
 
     /** Reports both flags from the same roll; damage may still be cancelled after this callback. */
