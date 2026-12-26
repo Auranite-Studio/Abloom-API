@@ -155,7 +155,7 @@
         <a href="#commands">Useful commands</a>
         <p class="nav-label">Developers</p>
         <a href="#java-api">Java API</a>
-        <a href="#limitations">beta.41 notes</a>
+        <a href="#limitations">beta.45 notes</a>
         <a href="#troubleshooting">Troubleshooting</a>
       </nav>
       <div class="tools">
@@ -166,7 +166,7 @@
 
     <main id="main">
       <header class="hero" id="overview">
-        <div class="eyebrow">Documentation · beta.41</div>
+        <div class="eyebrow">Documentation · beta.45</div>
         <h1>Elemental Damage<span>&amp; Resonance</span></h1>
         <p class="lead">Abloom API adds elemental damage, resonance accumulation, effects, and entity resistances. It provides a foundation for combat-focused modpacks and other mods; weapon and armor data can be configured with datapacks, while integrations can use the Java API.</p>
         <div class="badges" aria-label="Compatibility">
@@ -180,7 +180,7 @@
           <a href="#datapacks">Configure a pack</a>
           <a href="#java-api">Use the API</a>
         </div>
-        <span class="version">This guide describes 1.0.0-beta.41+1.21.1-neoforge. Values refer to the bundled defaults; datapacks and integrations may change them.</span>
+        <span class="version">This guide describes 1.0.0-beta.45+1.21.1-neoforge. Values refer to the bundled defaults; datapacks and integrations may change them.</span>
       </header>
 
       <section id="installation" aria-labelledby="installation-title">
@@ -284,7 +284,7 @@ points = round(round((int) base accumulation + effective accumulation)
             <tr><th scope="row">Reflection · <code>abloom:reflection_buff</code><br>Attacker</th><td>Increases resonance accumulation by 10% per level (up to +30% at level 3). A Light resonance explosion grants this effect for 45 seconds at the level of Dispersion on the target; repeat applications refresh its duration.</td></tr>
           </tbody></table>
         </div>
-        <p class="small">Abloom registers 21 gameplay effects. Accumulation and active resonance above mobs use the same PNG as the item tooltip. To replace a built-in icon, override <code>assets/abloom/textures/mob_effect/&lt;element&gt;_resonance.png</code> in a resource pack.</p>
+        <p class="small">Abloom registers 21 gameplay effects. Accumulation and active resonance above mobs use the same PNG as the item tooltip. To replace a built-in icon, override <code>assets/abloom/textures/element/&lt;element&gt;.png</code> in a resource pack.</p>
       </section>
 
       <section id="interactions" aria-labelledby="interactions-title">
@@ -322,7 +322,7 @@ points = round(round((int) base accumulation + effective accumulation)
         <p>Critical chance and bonus combine the attacker's attributes, weapon registration, and per-stack item data. The result is clamped to 0–200% chance and 0–1000% bonus.</p>
         <div class="formula"><strong>Critical hit damage</strong> = damage × (1 + additional critical damage)</div>
         <p>With <code>1.0</code> additional critical damage, a critical hit deals double damage. At <code>1.5</code> chance, a critical is guaranteed, with an additional 50% chance to double the critical result again—a multi-critical hit. Number indicators use <code>!!</code> and <code>!!!</code>.</p>
-        <div class="callout"><p><strong>Resonance criticals have separate attributes.</strong> Threshold hits use <code>abloom:resonance_crit_chance</code> and <code>abloom:resonance_crit_dmg</code>. Both default to 0; the weapon's ordinary critical stats do not carry over. Abloom disables the vanilla fall-distance critical hit.</p></div>
+        <div class="callout"><p><strong>Resonance criticals are disabled by default.</strong> Both chance and bonus start at zero. Mods can set them through <code>ElementalCombatListener.modifyResonanceCritical</code>. Regular critical stats from the attacker and weapon only apply to regular hits. Abloom disables the vanilla fall-distance critical hit.</p></div>
         <h3>Projectiles</h3>
         <p>Bundled mappings include Fireballs → <code>FIRE</code>; dragon fireballs and Wither skulls → <code>QUANTUM</code>; Shulker bullets and wind charges → <code>WIND</code>; llama spit and tridents → <code>WATER</code>; snowballs → <code>ICE</code>; fireworks → <code>PHYSICAL</code>. A trident has 8 base accumulation; the other listed types have 0, with a possible fallback to weapon data.</p>
         <p class="small">Ordinary arrows are not registered in this list. Other resolution paths, such as weapon data or enchantments, may still apply, but automatic element inheritance is not guaranteed for every projectile.</p>
@@ -492,11 +492,9 @@ D = current damage × stage damage multiplier × (1 - R)
       <section id="custom-elements" aria-labelledby="custom-elements-title">
         <div class="eyebrow">12 · Extend the system</div>
         <h2 id="custom-elements-title">Add a custom element</h2>
-        <p>A custom element has its own ID, color, resonance multiplier, and threshold effect. It can use an existing Minecraft or modded effect. This file defines <code>my_pack:blue_fire</code> with Fire-based attributes and Burn on resonance.</p>
+        <p>Only <code>element_id</code> is required. This example gives <code>my_pack:blue_fire</code> Fire attributes, applies Burn for 12 seconds on resonance and looks up the icon by ID.</p>
         <div class="code"><div class="code-head"><span>data/my_pack/elemental_types/blue_fire.json</span></div><pre><code class="language-json">{
   "element_id": "my_pack:blue_fire",
-  "icon": "my_pack:textures/element/blue_fire.png",
-  "tooltip_icon": "my_pack:textures/element/blue_fire_small.png",
   "color": "0x4488FF",
   "element_translation_key": "element.my_pack.blue_fire",
   "resonance_translation_key": "resonance.my_pack.blue_fire",
@@ -512,16 +510,66 @@ D = current damage × stage damage multiplier × (1 - R)
           <tr><th scope="row"><code>element_id</code></th><td>Required, namespaced ID. Use its full ID whenever referencing the custom element.</td></tr>
           <tr><th scope="row"><code>color</code></th><td><code>"0xRRGGBB"</code> string or decimal integer. Defaults to white.</td></tr>
           <tr><th scope="row"><code>base_element</code></th><td>Directs attribute lookup to a base element. It does not copy that element's resonance effect.</td></tr>
+          <tr><th scope="row"><code>register_attributes</code></th><td>Defaults to <code>false</code>. Creates three attributes at startup for mod resources. Ignored when <code>base_element</code> is set.</td></tr>
           <tr><th scope="row"><code>resonance_dmg_multiplier</code></th><td>Explicit resonance explosion multiplier. Otherwise uses the built-in base element's multiplier, or 1.0.</td></tr>
           <tr><th scope="row"><code>can_resonance_accumulation</code></th><td>Defaults to true. Setting it to false disables point gain and both normal and shattered resonance for this element.</td></tr>
           <tr><th scope="row"><code>resonance_effect</code></th><td>Optional effect. If specified, its ID must exist; <code>config.duration &gt; 0</code> and <code>config.amplifier &gt;= 0</code> are required. Duration is in ticks; amplifier 0 is level I.</td></tr>
           <tr><th scope="row"><code>icon</code></th><td>Main PNG texture. If omitted or missing, the client looks for <code>assets/&lt;namespace&gt;/textures/element/&lt;path&gt;.png</code> using the element ID.</td></tr>
-          <tr><th scope="row"><code>tooltip_icon</code></th><td>Shared texture for item tooltips and resonance above mobs. If unavailable, the client tries <code>icon</code>, the automatic path, then the base element. Without a texture, the tooltip shows only text and a colored square appears above the mob.</td></tr>
+          <tr><th scope="row"><code>tooltip_icon</code></th><td>Shared PNG for tooltips and resonance above mobs. Takes priority over <code>icon</code> in both places.</td></tr>
           <tr><th scope="row"><code>resonance_icon</code><br><code>resonance_display_effect</code></th><td>Legacy fallbacks, checked in this order before the base element. The effect ID maps to <code>textures/mob_effect/&lt;path&gt;.png</code> in its namespace. No effect registration is required.</td></tr>
           <tr><th scope="row"><code>override_damage_types</code></th><td>Optional array of existing damage type IDs to map to this element, e.g. <code>["minecraft:magic"]</code>.</td></tr>
           <tr><th scope="row"><code>element_translation_key</code><br><code>resonance_translation_key</code></th><td>Element-name and resonance-message keys. Supply their translations through client resource-pack or mod resources.</td></tr>
         </tbody></table></div>
-        <p>Supply PNGs in mod assets or a client resource pack, for example <code>assets/my_pack/textures/element/blue_fire.png</code>. The server sends only paths. Run <code>/reload</code> for JSON changes and press <kbd>F3 + T</kbd> for texture changes. Set <code>enableDamageIcons = true</code> in the client config to show the main or inherited icon beside damage numbers. This is off by default.</p>
+        <h3 id="custom-attributes">Custom element attributes</h3>
+        <p>Place the file in your mod's <code>src/main/resources</code>. Install the same mod version on both client and server and restart both. Abloom reads this flag during attribute registration. World datapacks and <code>/reload</code> cannot add or remove attributes.</p>
+        <div class="code"><div class="code-head"><span>data/yourmod/elemental_types/void.json</span></div><pre><code class="language-json">{
+  "element_id": "yourmod:void",
+  "register_attributes": true,
+  "color": "0xA875FF"
+}</code></pre></div>
+        <p>All three attributes are synced to clients, apply to living entities and default to zero. Add translations using keys such as <code>attribute.yourmod.void_resist_mod</code> in your mod's language files.</p>
+        <ul>
+          <li><code>yourmod:void_dmg_bonus</code> (−1…1) adjusts the attacker's outgoing damage.</li>
+          <li><code>yourmod:void_resist_mod</code> (−1…1) adjusts the target's resistance. Negative values increase vulnerability.</li>
+          <li><code>yourmod:void_res_shred</code> (0…1) on the attacker reduces the target's resistance. With 0.50 resistance and 0.20 shred, the remaining 0.30 reduces both damage and resonance buildup by 30%.</li>
+        </ul>
+        <p><strong>The base element takes precedence.</strong> Adding <code>"base_element": "FIRE"</code> to this file prevents creation of all three custom attributes even with <code>register_attributes: true</code>. The element uses <code>abloom:fire_dmg_bonus</code>, <code>abloom:fire_resist_mod</code> and <code>abloom:fire_res_shred</code>. Changes to these values also affect Fire. To reuse only its artwork, set <code>icon</code> and omit <code>base_element</code>.</p>
+        <div class="code"><div class="code-head"><span>Test and restore the default value</span></div><pre><code class="language-mcfunction">/attribute @s yourmod:void_resist_mod base set 0.25
+/attribute @s yourmod:void_resist_mod get
+/attribute @s yourmod:void_resist_mod base set 0</code></pre></div>
+        <h4>Example protection effect</h4>
+        <p>Register this <code>MobEffect</code> in your mod. <code>DeferredHolder</code> references the attribute ID in the constructor without calling <code>get()</code> early. The effect adds 25 percentage points of resistance at level I and 50 at level II. Minecraft removes the modifier when the effect ends. For shred, use <code>yourmod:void_res_shred</code> and apply the effect to the attacker.</p>
+        <div class="code"><div class="code-head"><span>VoidWardEffect.java</span></div><pre><code class="language-java">import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.neoforged.neoforge.registries.DeferredHolder;
+
+public final class VoidWardEffect extends MobEffect {
+    public VoidWardEffect() {
+        super(MobEffectCategory.BENEFICIAL, 0xA875FF);
+        addAttributeModifier(
+            DeferredHolder.create(Registries.ATTRIBUTE,
+                ResourceLocation.parse("yourmod:void_resist_mod")),
+            ResourceLocation.parse("yourmod:void_ward"),
+            0.25, AttributeModifier.Operation.ADD_VALUE);
+    }
+}</code></pre></div>
+        <h3>Choose an icon</h3>
+        <p>For a single icon, place <code>assets/my_pack/textures/element/blue_fire.png</code> in the client resource pack or mod assets. The client derives this path from <code>my_pack:blue_fire</code>. You can omit the icon fields. No font or display effect registration is needed.</p>
+        <p>For a smaller image in tooltips and above mobs, supply a second PNG. Specify paths without the <code>assets/</code> prefix. This minimal definition uses two files.</p>
+        <div class="code"><div class="code-head"><span>Two icons for one element</span></div><pre><code class="language-json">{
+  "element_id": "my_pack:blue_fire",
+  "icon": "my_pack:textures/element/blue_fire.png",
+  "tooltip_icon": "my_pack:textures/element/blue_fire_small.png"
+}</code></pre></div>
+        <ul>
+          <li><strong>Tooltips and resonance above mobs.</strong> The client uses the first available texture in this order, starting with <code>tooltip_icon</code> → <code>icon</code> → automatic path → <code>resonance_icon</code> → <code>resonance_display_effect</code> → base element icon. With no texture, the tooltip shows text only and a square in the element color appears above the mob.</li>
+          <li><strong>Damage numbers.</strong> Set <code>enableDamageIcons = true</code> in <code>config/abloom-client.toml</code>. The client checks <code>icon</code>, the automatic path and the base element icon. Damage icons are off by default.</li>
+        </ul>
+        <p>To reuse Fire artwork without supplying a PNG, set <code>"icon": "abloom:textures/element/fire.png"</code>. This changes only the image. With <code>"base_element": "FIRE"</code>, Fire already serves as the fallback icon.</p>
+        <p>Old JSON references to built-in icons still work. In resource packs, move built-in element overrides from <code>textures/mob_effect/</code> to <code>textures/element/</code> and drop the <code>_resonance</code> suffix. Press <kbd>F3 + T</kbd> after changing PNGs. Run <code>/reload</code> on the server after changing datapack data. Install textures and translations on each client.</p>
         <h3>Assign the element to a weapon</h3>
         <p>Replace the earlier <code>blaze_rod.json</code> with this content and run <code>/reload</code>:</p>
         <div class="code"><div class="code-head"><span>data/my_pack/elemental_weapons/blaze_rod.json</span></div><pre><code class="language-json">{
@@ -539,8 +587,12 @@ D = current damage × stage damage multiplier × (1 - R)
   "element.my_pack.blue_fire": "Blue Fire",
   "resonance.my_pack.blue_fire": "BLUE FIRE!"
 }</code></pre></div>
-        <div class="callout note"><strong>What the JSON does not register</strong><p>This definition registers the element with Abloom, but it does not create Minecraft items, attributes, or <code>MobEffect</code> entries. The generated damage type name is <code>my_pack:blue_fire_dmg</code>; if a Minecraft damage source needs it, also define <code>data/my_pack/damage_type/blue_fire_dmg.json</code>. The weapon example above does not require a custom damage type.</p></div>
-        <p class="small">Custom-element resistance tags and icon references point to existing registry entries. Avoid ambiguous short names; always use <code>my_pack:blue_fire</code>.</p>
+        <div class="callout note"><strong>What the JSON does not register</strong><p>This definition registers the element with Abloom, but it does not create Minecraft items or <code>MobEffect</code> entries. The generated damage type name is <code>my_pack:blue_fire_dmg</code>; if a Minecraft damage source needs it, also define <code>data/my_pack/damage_type/blue_fire_dmg.json</code>. The weapon example above does not require a custom damage type.</p></div>
+        <h3>Access from Java</h3>
+        <p>After datapack loading, look up the element by its full ID. Multiple mods can share a short name. If a reload removes the only definition, a fresh lookup returns an empty <code>Optional</code>.</p>
+        <div class="code"><div class="code-head"><span>IElementalType.byName</span></div><pre><code class="language-java">var element = IElementalType.byName("my_pack:blue_fire");
+var definition = element.flatMap(CustomElementRegistry::getData);</code></pre></div>
+        <p>For Java registration, build the definition with <code>CustomElementData.builder()</code>. Register the type first using <code>ElementType.registerCustomElementType(...)</code> with <code>data.getRegistryName()</code> as its key, then pass the definition to <code>CustomElementRegistry.register(data)</code>. Use a single registration method per ID.</p>
       </section>
 
       <section id="commands" aria-labelledby="commands-title">
@@ -555,9 +607,6 @@ D = current damage × stage damage multiplier × (1 - R)
 /effect give @s abloom:critical_gain 60 0
 /effect clear @s abloom:resonance_gain</code></pre></div>
         <p>Effect amplifier values in the command start at 0: the final <code>0</code> means level I. JSON effect duration is in ticks, while <code>/effect give</code> uses seconds.</p>
-        <div class="code"><div class="code-head"><span>Set a separate resonance critical chance and bonus</span></div><pre><code>/attribute @s abloom:resonance_crit_chance base set 0.5
-/attribute @s abloom:resonance_crit_dmg base set 1.0</code></pre></div>
-        <p>These values give resonance a 50% critical chance and +100% bonus. Set both base values to <code>0</code> to restore their defaults.</p>
         <details><summary>Give one elemental item without a datapack</summary>
           <p>In Minecraft 1.21.1, per-stack item data uses <code>minecraft:custom_data</code>. This gives a vanilla stick an Ice element and 25 accumulation:</p>
           <div class="code"><div class="code-head"><span>1.21.1 ItemStack component syntax</span></div><pre><code>/give @s minecraft:stick[minecraft:custom_data={element_type:"ICE",accum_points:25.0f,crit_chance:0.25f,crit_damage:1.0f,resonance_frequency:60.0f}]</code></pre></div>
@@ -570,12 +619,12 @@ D = current damage × stage damage multiplier × (1 - R)
         <h2 id="java-api-title">Java API essentials</h2>
         <p>Examples target <strong>NeoForge 1.21.1</strong> and Java 21. Add the Abloom API JAR as a development dependency and declare the dependency in your mod's <code>META-INF/neoforge.mods.toml</code>. Abloom API must also be present in the runtime instance.</p>
         <div class="code"><div class="code-head"><span>build.gradle · a local JAR in your mod's libs directory</span></div><pre><code>dependencies {
-    implementation files("libs/Abloom-API-1.0.0-beta.41+1.21.1-neoforge.jar")
+    implementation files("libs/Abloom-API-1.0.0-beta.45+1.21.1-neoforge.jar")
 }</code></pre></div>
         <div class="code"><div class="code-head"><span>META-INF/neoforge.mods.toml · replace yourmod with your mod ID</span></div><pre><code>[[dependencies.yourmod]]
 modId="abloom"
 type="required"
-versionRange="[1.0.0-beta.41+1.21.1-neoforge]"
+versionRange="[1.0.0-beta.45+1.21.1-neoforge]"
 ordering="AFTER"
 side="BOTH"</code></pre></div>
         <p class="small">The range above pins the documented version. For distribution, specify a range whose compatibility you have tested. The local JAR name should match your build output.</p>
@@ -652,7 +701,7 @@ DamageModificationManager.registerModifier(
 
       <section id="limitations" aria-labelledby="limitations-title">
         <div class="eyebrow">15 · Compatibility</div>
-        <h2 id="limitations-title">beta.41 integration notes</h2>
+        <h2 id="limitations-title">beta.45 integration notes</h2>
         <p>These details are useful when porting examples or comparing the two damage paths; they describe the current implementation.</p>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Damage path differences"><table><thead><tr><th scope="col">Behavior</th><th scope="col">Ordinary attack / event</th><th scope="col"><code>dealElementDamage</code></th></tr></thead><tbody>
           <tr><th scope="row">RESIST_MOD attributes</th><td>Read from the target.</td><td>Read from the target, including periodic damage without an attacker.</td></tr>
@@ -671,10 +720,10 @@ DamageModificationManager.registerModifier(
           <li>When <code>hurt</code> rejects direct damage, gauges, effects and indicators stay unchanged. The <code>bypassKnockback</code> option preserves existing motion.</li>
         </ul>
         <details><summary>Abloom attribute reference</summary>
-          <p>All IDs use the <code>abloom</code> namespace, lowercase names, and a default value of 0. In the groups below, <code>&lt;element&gt;</code> is one of the 13 non-Prismatic elements, such as <code>fire</code>.</p>
+          <p>Built-in IDs use the <code>abloom</code> namespace, lowercase names, and a default value of 0. In the groups below, <code>&lt;element&gt;</code> is one of the 13 non-Prismatic elements, such as <code>fire</code>. <a href="#custom-attributes">Custom attributes</a> use the element namespace.</p>
           <div class="table-wrap" tabindex="0" role="region" aria-label="Abloom attributes"><table><thead><tr><th scope="col">ID without namespace</th><th scope="col">Range</th><th scope="col">Purpose</th></tr></thead><tbody>
-            <tr><th scope="row"><code>crit_chance</code>, <code>resonance_crit_chance</code></th><td>−2…2</td><td>Normal / resonance critical chance; calculation clamps final chance to 0…2.</td></tr>
-            <tr><th scope="row"><code>crit_dmg</code>, <code>resonance_crit_dmg</code></th><td>−10…10</td><td>Additional critical damage; calculation clamps the final value to 0…10.</td></tr>
+            <tr><th scope="row"><code>crit_chance</code></th><td>−2…2</td><td>The final critical chance for regular hits is limited to 0…2.</td></tr>
+            <tr><th scope="row"><code>crit_dmg</code></th><td>−10…10</td><td>The final critical damage bonus for regular hits is limited to 0…10.</td></tr>
             <tr><th scope="row"><code>resonance_accumulation_buildup</code></th><td>−1…1</td><td>Accumulation is multiplied by <code>1 + value</code>.</td></tr>
             <tr><th scope="row"><code>resonance_frequency_bonus</code></th><td>−500…500</td><td>Added to weapon resonance frequency.</td></tr>
             <tr><th scope="row"><code>&lt;element&gt;_dmg_bonus</code>, <code>dmg_bonus</code></th><td>−1…1</td><td>Elemental and global outgoing damage bonuses.</td></tr>
@@ -716,7 +765,7 @@ DamageModificationManager.registerModifier(
       </section>
 
       <footer>
-        <p><strong>Abloom API</strong> · Auranite Studio · GPLv3<br>Guide for 1.0.0-beta.41+1.21.1-neoforge. Content is based on the current handlers, registries, JSON loaders, and client configuration.</p>
+        <p><strong>Abloom API</strong> · Auranite Studio · GPLv3<br>Guide for 1.0.0-beta.45+1.21.1-neoforge. Content is based on the current handlers, registries, JSON loaders, and client configuration.</p>
         <a href="#overview">Back to top ↑</a>
         <a href="https://github.com/Auranite-Studio/Abloom-API">Project source</a>
         <a href="index_ru.html" lang="ru">Русская версия</a>

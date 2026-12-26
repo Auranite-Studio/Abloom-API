@@ -5,18 +5,24 @@ import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Predicate;
 
 /** Tooltips and resonance indicators always share a texture. Damage numbers can use a larger icon. */
 public record ElementIconTextures(@Nullable ResourceLocation tooltip, @Nullable ResourceLocation damage) {
     private static final EnumMap<ElementType, ResourceLocation> BUILTINS = new EnumMap<>(ElementType.class);
+    private static final Map<ResourceLocation, ResourceLocation> LEGACY_ICONS = new HashMap<>();
 
     static {
-        // Keep the existing font paths so resource packs can replace both views with one PNG.
+        // Match font/elements.json so one resource pack texture covers all views.
         for (ElementType type : ElementType.values()) {
-            BUILTINS.put(type, ResourceLocation.fromNamespaceAndPath("abloom",
-                    "textures/mob_effect/" + type.name().toLowerCase(Locale.ROOT) + "_resonance.png"));
+            String name = type.name().toLowerCase(Locale.ROOT);
+            var icon = ResourceLocation.fromNamespaceAndPath("abloom", "textures/element/" + name + ".png");
+            BUILTINS.put(type, icon);
+            LEGACY_ICONS.put(ResourceLocation.fromNamespaceAndPath("abloom",
+                    "textures/mob_effect/" + name + "_resonance.png"), icon);
         }
     }
 
@@ -56,6 +62,9 @@ public record ElementIconTextures(@Nullable ResourceLocation tooltip, @Nullable 
     }
 
     private static @Nullable ResourceLocation available(@Nullable ResourceLocation id, Predicate<ResourceLocation> exists) {
-        return id != null && exists.test(id) ? id : null;
+        if (id == null || exists.test(id)) return id;
+        // Older custom element definitions may reference a built-in PNG by its former path.
+        var migrated = LEGACY_ICONS.get(id);
+        return migrated != null && exists.test(migrated) ? migrated : null;
     }
 }

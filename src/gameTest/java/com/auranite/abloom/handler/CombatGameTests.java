@@ -19,17 +19,23 @@ import com.auranite.abloom.util.IElementalType;
 import com.google.gson.JsonParser;
 
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.registries.DeferredHolder;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -90,7 +96,7 @@ public class CombatGameTests {
                     {"values":["minecraft:cow"]}
                     """);
             Files.writeString(elementJson, """
-                    {"element_id":"abloomtest:icon_test","tooltip_icon":"abloomtest:textures/element/test.png"}
+                    {"element_id":"abloomtest:icon_test","register_attributes":true,"tooltip_icon":"abloomtest:textures/element/test.png"}
                     """);
             Files.writeString(meta, """
                     {"pack":{"pack_format":48,"description":"Abloom reload test"}}
@@ -103,6 +109,8 @@ public class CombatGameTests {
             selected.add("file/" + pack.getFileName());
             server.reloadResources(selected).join();
             var custom = IElementalType.byName("abloomtest:icon_test").orElseThrow();
+            test.assertTrue(!BuiltInRegistries.ATTRIBUTE.containsKey(element.withSuffix("_resist_mod")),
+                    "A world datapack cannot register attributes on reload");
             test.assertValueEqual(ElementResistanceManager.getTagResistance(EntityType.COW, custom),
                     Resistance.WEAKNESS, "Custom element weakness after reload");
             test.assertValueEqual(ElementResistanceManager.getTagResistance(EntityType.SNOW_GOLEM, ElementType.ICE),
@@ -144,6 +152,42 @@ public class CombatGameTests {
     }
 
     @GameTest(template = ROOM)
+    public static void customElementAttributes(GameTestHelper test) {
+        var target = test.spawn(EntityType.COW, 1, 1, 1);
+        var attacker = test.spawn(EntityType.ZOMBIE, 2, 1, 1);
+        var registry = BuiltInRegistries.ATTRIBUTE;
+        for (var suffix : List.of("_dmg_bonus", "_resist_mod", "_res_shred")) {
+            test.assertTrue(!registry.containsKey(ResourceLocation.parse("abloom:test_ember" + suffix)),
+                    "A base element takes precedence over register_attributes");
+            test.assertTrue(!registry.containsKey(ResourceLocation.parse("abloom:test_plain" + suffix)),
+                    "Registration must be opt-in");
+        }
+        var resist = registry.getHolder(ResourceLocation.parse("abloomtest:test_void_resist_mod")).orElseThrow();
+        var shred = registry.getHolder(ResourceLocation.parse("abloomtest:test_void_res_shred")).orElseThrow();
+        var bonus = registry.getHolder(ResourceLocation.parse("abloomtest:test_void_dmg_bonus")).orElseThrow();
+        var type = IElementalType.byName("abloomtest:test_void").orElseThrow();
+        var inherited = IElementalType.byName("abloom:test_ember").orElseThrow();
+        target.getAttribute(AbloomModAttributes.FIRE_RESIST_MOD).setBaseValue(0.5);
+        test.assertValueEqual(ElementDamageAttributes.getResistance(target, attacker, inherited, false),
+                0.5f, "Inherited fire resistance");
+        var effect = new MobEffect(MobEffectCategory.BENEFICIAL, 0x7755FF) {};
+        effect.addAttributeModifier(DeferredHolder.create(Registries.ATTRIBUTE,
+                ResourceLocation.parse("abloomtest:test_void_resist_mod")), ResourceLocation.parse("abloom:test_ward"),
+                0.25, AttributeModifier.Operation.ADD_VALUE);
+        effect.addAttributeModifiers(target.getAttributes(), 1);
+        test.assertValueEqual(target.getAttributeValue(resist), 0.5, "Level II ward");
+        attacker.getAttribute(shred).setBaseValue(0.25);
+        attacker.getAttribute(bonus).setBaseValue(0.5);
+        float health = target.getHealth();
+        ElementDamageHandler.dealElementDamage(target, type, 4, 40, attacker);
+        test.assertValueEqual(health - target.getHealth(), 4.5f, "Damage with custom attributes");
+        test.assertValueEqual(ElementDamageHandler.getElementPoints(target, type), 30, "Resistance affects points");
+        effect.removeAttributeModifiers(target.getAttributes());
+        test.assertValueEqual(target.getAttributeValue(resist), 0.0, "Ward removed");
+        test.succeed();
+    }
+
+    @GameTest(template = ROOM)
     public static void customGauges(GameTestHelper test) {
         var target = test.spawn(EntityType.COW, 1, 1, 1);
         var enabled = CustomElementData.fromJson(JsonParser.parseString(
@@ -154,6 +198,7 @@ public class CombatGameTests {
                 """
                 {"element_id":"abloomtest:grey","can_resonance_accumulation":false}
                 """).getAsJsonObject());
+        var original = List.copyOf(CustomElementRegistry.getAllElementData().values());
         CustomElementRegistry.replaceDatapackElements(List.of(enabled, disabled));
         try {
             var blue = IElementalType.byName("abloomtest:blue").orElseThrow();
@@ -170,7 +215,7 @@ public class CombatGameTests {
             ElementDamageHandler.resetAllElementPoints(target);
             test.assertTrue(AbloomModAttachments.getAccumulator(target).isEmpty(), "Reset all gauges");
         } finally {
-            CustomElementRegistry.clearDatapackElements();
+            CustomElementRegistry.replaceDatapackElements(original);
         }
         test.succeed();
     }
@@ -189,9 +234,11 @@ public class CombatGameTests {
         target.hurt(source, 1);
         test.assertValueEqual(health - target.getHealth(), 2f, "Normal crit");
         test.assertValueEqual(ElementDamageHandler.getElementPoints(target, ElementType.FIRE), 50, "First hit");
+        attacker.getAttribute(AbloomModAttributes.CRIT_CHANCE).setBaseValue(1);
+        attacker.getAttribute(AbloomModAttributes.CRIT_DMG).setBaseValue(1);
         target.invulnerableTime = 0;
         target.hurt(source, 1);
-        test.assertValueEqual(health - target.getHealth(), 5.5f, "Fire resonance excludes weapon crit");
+        test.assertValueEqual(health - target.getHealth(), 5.5f, "Resonance ignores regular crit stats");
         test.assertValueEqual(ElementDamageHandler.getElementPoints(target, ElementType.FIRE), 0, "Threshold reset");
         test.assertTrue(target.hasEffect(AbloomModEffects.BURN), "Missing Burn");
         test.succeed();
@@ -203,11 +250,23 @@ public class CombatGameTests {
         var attacker = test.spawn(EntityType.ZOMBIE, 2, 1, 1);
         attacker.setItemInHand(InteractionHand.MAIN_HAND,
                 ElementalWeaponComponent.withElement(new ItemStack(Items.STICK), ElementType.FIRE));
-        attacker.getAttribute(AbloomModAttributes.RESONANCE_CRIT_CHANCE).setBaseValue(1);
-        attacker.getAttribute(AbloomModAttributes.RESONANCE_CRIT_DMG).setBaseValue(1);
+        var listener = new ElementalCombatListener() {
+            @Override
+            public ResonanceCritical modifyResonanceCritical(LivingEntity victim, LivingEntity source,
+                    IElementalType type, ResonanceCritical current) {
+                if (victim != target || source != attacker || type != ElementType.FIRE) return current;
+                test.assertValueEqual(current, new ResonanceCritical(0, 0), "Default resonance crit stats");
+                return new ResonanceCritical(1, 1);
+            }
+        };
         target.addEffect(new MobEffectInstance(AbloomModEffects.WINDSWEPT, 300));
         float health = target.getHealth();
-        target.hurt(attacker.damageSources().mobAttack(attacker), 1);
+        ElementDamageHandler.registerCombatListener(listener);
+        try {
+            target.hurt(attacker.damageSources().mobAttack(attacker), 1);
+        } finally {
+            ElementDamageHandler.LISTENERS.remove(listener);
+        }
         test.assertValueEqual(health - target.getHealth(), 4f, "Exactly one resonance crit");
         test.assertValueEqual(target.getEffect(AbloomModEffects.BURN).getDuration(), 120, "Half duration");
         test.succeed();

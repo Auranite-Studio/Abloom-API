@@ -209,7 +209,7 @@
         <a href="#commands">Полезные команды</a>
         <p class="nav-label">Разработчику</p>
         <a href="#java-api">Java API</a>
-        <a href="#limitations">Особенности beta.41</a>
+        <a href="#limitations">Особенности beta.45</a>
         <a href="#faq">Решение проблем</a>
       </nav>
       <div class="sidebar-tools">
@@ -220,7 +220,7 @@
 
     <main id="main">
       <header class="hero" id="overview">
-        <div class="eyebrow">Документация · beta.41</div>
+        <div class="eyebrow">Документация · beta.45</div>
         <h1>Элементальный урон<span>и резонанс</span></h1>
         <p class="lead">Abloom API добавляет элементальный урон, накопление резонанса, эффекты и сопротивления существ. Это основа для боевых сборок и других модов: свойства оружия и брони можно менять датапаками, а интеграции писать на Java.</p>
         <div class="badges" aria-label="Совместимость">
@@ -234,7 +234,7 @@
           <a class="button" href="#datapacks">Настроить сборку</a>
           <a class="button" href="#java-api">Подключить API</a>
         </div>
-        <span class="version">Описана версия 1.0.0-beta.41+1.21.1-neoforge. Значения ниже относятся к стандартным данным мода; датапаки и интеграции могут их менять.</span>
+        <span class="version">Описана версия 1.0.0-beta.45+1.21.1-neoforge. Значения ниже относятся к стандартным данным мода; датапаки и интеграции могут их менять.</span>
       </header>
 
       <section id="installation" aria-labelledby="installation-title">
@@ -363,7 +363,7 @@
             </tbody>
           </table>
         </div>
-        <p class="small">Abloom регистрирует 21 игровой эффект. Для накопления и активного резонанса над мобом используется та же PNG-текстура, что и в подсказке предмета. Встроенные иконки можно заменить в ресурс-паке по пути <code>assets/abloom/textures/mob_effect/&lt;элемент&gt;_resonance.png</code>.</p>
+        <p class="small">Abloom регистрирует 21 игровой эффект. Для накопления и активного резонанса над мобом используется та же PNG-текстура, что и в подсказке предмета. Встроенные иконки можно заменить в ресурс-паке по пути <code>assets/abloom/textures/element/&lt;элемент&gt;.png</code>.</p>
       </section>
 
       <section id="interactions" aria-labelledby="interactions-title">
@@ -402,7 +402,7 @@
         <div class="formula"><strong>Урон критического удара</strong> = урон × (1 + добавочный критический урон)</div>
         <p>При значении добавочного критического урона <code>1.0</code> крит наносит удвоенный урон. При шансе <code>1.5</code> крит гарантирован, и дополнительно есть 50% вероятности удвоить уже критический результат — это мультикрит. Индикаторы используют <code>!!</code> и <code>!!!</code>.</p>
         <div class="callout">
-          <p><strong>Крит резонанса настраивается отдельно.</strong> Пороговый удар использует <code>abloom:resonance_crit_chance</code> и <code>abloom:resonance_crit_dmg</code>. По умолчанию оба равны 0; обычные параметры крита оружия на него не переносятся. Ванильный крит от падения отключён модом.</p>
+          <p><strong>По умолчанию резонанс не даёт критов.</strong> Шанс и бонус критического урона изначально равны нулю. Моды могут задать их через <code>ElementalCombatListener.modifyResonanceCritical</code>. Параметры крита атакующего и оружия действуют только на обычные удары. Ванильный крит от падения отключён модом.</p>
         </div>
         <h3>Снаряды</h3>
         <p>Встроенные соответствия: огненные шары → <code>FIRE</code>; шар дракона и череп иссушителя → <code>QUANTUM</code>; снаряд шалкера и заряды ветра → <code>WIND</code>; плевок ламы и трезубец → <code>WATER</code>; снежок → <code>ICE</code>; фейерверк → <code>PHYSICAL</code>. Исходное накопление трезубца — 8, остальных перечисленных типов — 0, с возможным fallback к данным оружия.</p>
@@ -639,13 +639,11 @@ D = текущий урон × доля урона стадии × (1 - R)
       <section id="custom-elements" aria-labelledby="custom-elements-title">
         <div class="eyebrow">12 · Расширение системы</div>
         <h2 id="custom-elements-title">Собственный элемент через датапак</h2>
-        <p>Пользовательский элемент имеет свой ID, цвет, множитель и эффект резонанса. Можно использовать уже существующие эффекты Minecraft или модов. Следующий файл создаёт <code>my_pack:blue_fire</code> с огненными атрибутами и Горением при резонансе.</p>
+        <p>Обязательно только поле <code>element_id</code>. В примере <code>my_pack:blue_fire</code> использует атрибуты огня, при резонансе накладывает Горение на 12 секунд и автоматически ищет иконку по ID.</p>
         <div class="code-block">
           <div class="code-header"><span>data/my_pack/elemental_types/blue_fire.json</span></div>
           <pre><code class="language-json">{
   "element_id": "my_pack:blue_fire",
-  "icon": "my_pack:textures/element/blue_fire.png",
-  "tooltip_icon": "my_pack:textures/element/blue_fire_small.png",
   "color": "0x4488FF",
   "element_translation_key": "element.my_pack.blue_fire",
   "resonance_translation_key": "resonance.my_pack.blue_fire",
@@ -668,18 +666,80 @@ D = текущий урон × доля урона стадии × (1 - R)
               <tr><th scope="row"><code>element_id</code></th><td>Обязательный ID с namespace. Используйте полное имя во всех ссылках на элемент.</td></tr>
               <tr><th scope="row"><code>color</code></th><td>Строка <code>"0xRRGGBB"</code> или десятичное число. По умолчанию белый.</td></tr>
               <tr><th scope="row"><code>base_element</code></th><td>Направляет поиск атрибутов на базовый элемент. Сам по себе не копирует эффект резонанса.</td></tr>
+              <tr><th scope="row"><code>register_attributes</code></th><td>По умолчанию <code>false</code>. В ресурсах мода создаёт три атрибута при запуске. При заданном <code>base_element</code> флаг игнорируется.</td></tr>
               <tr><th scope="row"><code>resonance_dmg_multiplier</code></th><td>Явный множитель взрыва резонанса. Без него берётся множитель встроенного base element, иначе 1.0.</td></tr>
               <tr><th scope="row"><code>can_resonance_accumulation</code></th><td>По умолчанию true. Значение false отключает набор очков, обычный и расколотый взрывы резонанса этого элемента.</td></tr>
               <tr><th scope="row"><code>resonance_effect</code></th><td>Необязательный эффект. Если указан, обязательны существующий ID, <code>config.duration &gt; 0</code> и <code>config.amplifier &gt;= 0</code>. Длительность в тиках, amplifier 0 означает первый уровень.</td></tr>
               <tr><th scope="row"><code>icon</code></th><td>Основная PNG-текстура. Если поле пропущено или файла нет, клиент ищет <code>assets/&lt;namespace&gt;/textures/element/&lt;path&gt;.png</code> по ID элемента.</td></tr>
-              <tr><th scope="row"><code>tooltip_icon</code></th><td>Общая PNG для подсказок и резонанса над мобами. Если её нет, клиент ищет <code>icon</code>, затем файл по ID элемента. Если ни один вариант не найден, используется иконка базового элемента. Без неё в подсказке остаётся текст, а над мобом виден квадрат цвета элемента.</td></tr>
+              <tr><th scope="row"><code>tooltip_icon</code></th><td>Общая PNG для подсказок и резонанса над мобами. Имеет приоритет над <code>icon</code> в этих двух местах.</td></tr>
               <tr><th scope="row"><code>resonance_icon</code><br><code>resonance_display_effect</code></th><td>Устаревшие поля. Перед переходом к базовому элементу клиент проверяет эти варианты по порядку. ID эффекта читается как путь <code>textures/mob_effect/&lt;path&gt;.png</code> в его пространстве имён. Регистрировать эффект для иконки не нужно.</td></tr>
               <tr><th scope="row"><code>override_damage_types</code></th><td>Необязательный массив существующих ID типов урона, которые нужно сопоставить элементу, например <code>["minecraft:magic"]</code>.</td></tr>
               <tr><th scope="row"><code>element_translation_key</code><br><code>resonance_translation_key</code></th><td>Ключи имени элемента и текста резонанса. Переводы поставляются клиентским ресурс-паком или ресурсами мода.</td></tr>
             </tbody>
           </table>
         </div>
-        <p>Поместите PNG в ресурсы мода или клиентский ресурс-пак, например <code>assets/my_pack/textures/element/blue_fire.png</code>. Сервер передаёт только пути. Для обновления JSON выполните <code>/reload</code>, для текстур нажмите <kbd>F3 + T</kbd>. В клиентском конфиге <code>enableDamageIcons = true</code> включает основную иконку рядом с уроном. Если её нет, используется иконка базового элемента. По умолчанию настройка выключена.</p>
+        <h3 id="custom-attributes">Собственные атрибуты элемента</h3>
+        <p>Поместите файл в <code>src/main/resources</code> своего мода. Установите одну версию мода на клиенте и сервере и перезапустите оба. Abloom читает флаг при регистрации атрибутов. Мировой датапак и <code>/reload</code> не могут добавить или удалить атрибуты.</p>
+        <div class="code-block">
+          <div class="code-header"><span>data/yourmod/elemental_types/void.json</span></div>
+          <pre><code class="language-json">{
+  "element_id": "yourmod:void",
+  "register_attributes": true,
+  "color": "0xA875FF"
+}</code></pre>
+        </div>
+        <p>Все три атрибута синхронизируются с клиентом, доступны живым сущностям и начинаются с нуля. Для перевода используйте ключи вида <code>attribute.yourmod.void_resist_mod</code> в языковых файлах мода.</p>
+        <ul>
+          <li><code>yourmod:void_dmg_bonus</code> (−1…1) увеличивает или уменьшает урон атакующего.</li>
+          <li><code>yourmod:void_resist_mod</code> (−1…1) меняет сопротивление цели. Отрицательное значение повышает уязвимость.</li>
+          <li><code>yourmod:void_res_shred</code> (0…1) на атакующем снижает сопротивление цели. При сопротивлении 0.50 и срезе 0.20 остаётся 0.30, что уменьшает и урон, и накопление резонанса на 30%.</li>
+        </ul>
+        <p><strong>Базовый элемент имеет приоритет.</strong> Если в этом файле задать <code>"base_element": "FIRE"</code>, собственная тройка не создаётся даже при <code>register_attributes: true</code>. Используются <code>abloom:fire_dmg_bonus</code>, <code>abloom:fire_resist_mod</code> и <code>abloom:fire_res_shred</code>. Изменение этих значений затрагивает также сам Огонь. Если нужна только его иконка, задайте <code>icon</code> без <code>base_element</code>.</p>
+        <div class="code-block">
+          <div class="code-header"><span>Проверка и возврат к исходному нулю</span></div>
+          <pre><code class="language-mcfunction">/attribute @s yourmod:void_resist_mod base set 0.25
+/attribute @s yourmod:void_resist_mod get
+/attribute @s yourmod:void_resist_mod base set 0</code></pre>
+        </div>
+        <h4>Пример эффекта защиты</h4>
+        <p>Зарегистрируйте этот <code>MobEffect</code> в своём моде. <code>DeferredHolder</code> позволяет указать ID в конструкторе без раннего вызова <code>get()</code>. Эффект даёт 25 процентных пунктов сопротивления на первом уровне и 50 на втором. При снятии эффекта Minecraft удаляет модификатор. Для среза выдайте эффект атакующему, заменив ID атрибута на <code>yourmod:void_res_shred</code>.</p>
+        <div class="code-block">
+          <div class="code-header"><span>VoidWardEffect.java</span></div>
+          <pre><code class="language-java">import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.neoforged.neoforge.registries.DeferredHolder;
+
+public final class VoidWardEffect extends MobEffect {
+    public VoidWardEffect() {
+        super(MobEffectCategory.BENEFICIAL, 0xA875FF);
+        addAttributeModifier(
+            DeferredHolder.create(Registries.ATTRIBUTE,
+                ResourceLocation.parse("yourmod:void_resist_mod")),
+            ResourceLocation.parse("yourmod:void_ward"),
+            0.25, AttributeModifier.Operation.ADD_VALUE);
+    }
+}</code></pre>
+        </div>
+        <h3>Как выбрать иконку</h3>
+        <p>Для одной иконки достаточно положить <code>assets/my_pack/textures/element/blue_fire.png</code> в ресурс-пак клиента или в ресурсы мода. Путь определяется по ID <code>my_pack:blue_fire</code>. Поля иконок можно пропустить. Шрифт и отдельный эффект регистрировать не нужно.</p>
+        <p>Если для подсказки и резонанса нужна уменьшенная версия, добавьте второй PNG. В определении элемента укажите пути без префикса <code>assets/</code>. Вот минимальный пример с двумя файлами.</p>
+        <div class="code-block">
+          <div class="code-header"><span>Две иконки одного элемента</span></div>
+          <pre><code class="language-json">{
+  "element_id": "my_pack:blue_fire",
+  "icon": "my_pack:textures/element/blue_fire.png",
+  "tooltip_icon": "my_pack:textures/element/blue_fire_small.png"
+}</code></pre>
+        </div>
+        <ul>
+          <li><strong>Подсказки и резонанс над мобом.</strong> Клиент ищет первую доступную текстуру в порядке <code>tooltip_icon</code> → <code>icon</code> → путь по ID → <code>resonance_icon</code> → <code>resonance_display_effect</code> → иконка базового элемента. Без текстуры в подсказке остаётся текст, над мобом виден квадрат цвета элемента.</li>
+          <li><strong>Числа урона.</strong> Включите <code>enableDamageIcons = true</code> в <code>config/abloom-client.toml</code>. Клиент проверяет <code>icon</code>, путь по ID и иконку базового элемента. По умолчанию значки отключены.</li>
+        </ul>
+        <p>Чтобы использовать иконку огня без собственного PNG, задайте <code>"icon": "abloom:textures/element/fire.png"</code>. Это меняет только изображение. Если указан <code>"base_element": "FIRE"</code>, эта иконка уже служит запасной.</p>
+        <p>Старые ссылки на встроенные иконки в JSON продолжают работать. В ресурс-паках перенесите только замены встроенных иконок элементов из <code>textures/mob_effect/</code> в <code>textures/element/</code> и уберите суффикс <code>_resonance</code>. После изменения PNG нажмите <kbd>F3 + T</kbd>. После изменения датапака выполните <code>/reload</code> на сервере. PNG и переводы нужно установить на каждом клиенте.</p>
         <h3>Назначьте новый элемент оружию</h3>
         <p>Для проверки замените ранее созданный <code>blaze_rod.json</code> этим содержимым и выполните <code>/reload</code>:</p>
         <div class="code-block">
@@ -705,9 +765,16 @@ D = текущий урон × доля урона стадии × (1 - R)
         </div>
         <div class="callout note">
           <strong>Что JSON создаёт автоматически</strong>
-          <p>Описание регистрирует элемент Abloom, но не новые Minecraft-предметы, атрибуты или <code>MobEffect</code>. Сгенерированное имя damage type — <code>my_pack:blue_fire_dmg</code> — также требует отдельного файла <code>data/my_pack/damage_type/blue_fire_dmg.json</code>, если этот тип нужен источникам урона Minecraft. Для оружейного примера выше собственный damage type не требуется.</p>
+          <p>Описание регистрирует элемент Abloom, но не новые Minecraft-предметы или <code>MobEffect</code>. Сгенерированное имя damage type — <code>my_pack:blue_fire_dmg</code> — также требует отдельного файла <code>data/my_pack/damage_type/blue_fire_dmg.json</code>, если этот тип нужен источникам урона Minecraft. Для оружейного примера выше собственный damage type не требуется.</p>
         </div>
-        <p class="small">Теги и иконки пользовательских элементов ссылаются на существующие записи. Неоднозначный короткий alias может не разрешиться; всегда пишите <code>my_pack:blue_fire</code>.</p>
+        <h3>Доступ из Java</h3>
+        <p>После загрузки датапака ищите элемент по полному ID. Одно короткое имя может принадлежать нескольким модам. При удалении определения через <code>/reload</code> повторный поиск вернёт пустой <code>Optional</code>, если других определений нет.</p>
+        <div class="code-block">
+          <div class="code-header"><span>IElementalType.byName</span></div>
+          <pre><code class="language-java">var element = IElementalType.byName("my_pack:blue_fire");
+var definition = element.flatMap(CustomElementRegistry::getData);</code></pre>
+        </div>
+        <p>Для регистрации из Java создайте определение через <code>CustomElementData.builder()</code>. Сначала зарегистрируйте тип через <code>ElementType.registerCustomElementType(...)</code> с ключом <code>data.getRegistryName()</code>, затем передайте определение в <code>CustomElementRegistry.register(data)</code>. Выберите один способ регистрации для каждого ID.</p>
       </section>
 
       <section id="commands" aria-labelledby="commands-title">
@@ -725,12 +792,6 @@ D = текущий урон × доля урона стадии × (1 - R)
 /effect clear @s abloom:resonance_gain</code></pre>
         </div>
         <p>Уровень эффекта в команде отсчитывается от 0: последний аргумент <code>0</code> означает первый уровень. В JSON эффектов длительность задаётся в тиках, тогда как у <code>/effect give</code> — в секундах.</p>
-        <div class="code-block">
-          <div class="code-header"><span>Пример независимого крита резонанса</span></div>
-          <pre><code class="language-mcfunction">/attribute @s abloom:resonance_crit_chance base set 0.5
-/attribute @s abloom:resonance_crit_dmg base set 1.0</code></pre>
-        </div>
-        <p>Команды задают 50% шанса резонансного крита с бонусом +100%. Чтобы вернуть стандартные базовые значения, установите для обоих атрибутов <code>0</code>.</p>
         <details>
           <summary>Выдать один элементальный предмет без датапака</summary>
           <p>В Minecraft 1.21.1 данные конкретного предмета задаются через <code>minecraft:custom_data</code>. Пример выдаёт обычную палку с ледяным элементом и накоплением 25:</p>
@@ -749,7 +810,7 @@ D = текущий урон × доля урона стадии × (1 - R)
         <div class="code-block">
           <div class="code-header"><span>build.gradle · локальный JAR в папке libs вашего мода</span></div>
           <pre><code class="language-groovy">dependencies {
-    implementation files("libs/Abloom-API-1.0.0-beta.41+1.21.1-neoforge.jar")
+    implementation files("libs/Abloom-API-1.0.0-beta.45+1.21.1-neoforge.jar")
 }</code></pre>
         </div>
         <div class="code-block">
@@ -757,7 +818,7 @@ D = текущий урон × доля урона стадии × (1 - R)
           <pre><code class="language-toml">[[dependencies.yourmod]]
 modId="abloom"
 type="required"
-versionRange="[1.0.0-beta.41+1.21.1-neoforge]"
+versionRange="[1.0.0-beta.45+1.21.1-neoforge]"
 ordering="AFTER"
 side="BOTH"</code></pre>
         </div>
@@ -847,7 +908,7 @@ DamageModificationManager.registerModifier(
 
       <section id="limitations" aria-labelledby="limitations-title">
         <div class="eyebrow">15 · Совместимость</div>
-        <h2 id="limitations-title">Особенности beta.41 для интеграций</h2>
+        <h2 id="limitations-title">Особенности beta.45 для интеграций</h2>
         <p>Эти детали важны при переносе чужих примеров или сравнении двух способов нанесения урона. Они описывают текущую реализацию.</p>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Различия путей обработки урона">
           <table>
@@ -872,13 +933,13 @@ DamageModificationManager.registerModifier(
         </ul>
         <details>
           <summary>Справочник атрибутов Abloom</summary>
-          <p>Все ID имеют namespace <code>abloom</code>, имена в нижнем регистре, базовые значения 0. В группах ниже <code>&lt;element&gt;</code> — имя одного из 13 непризматических элементов, например <code>fire</code>.</p>
+          <p>Встроенные ID имеют namespace <code>abloom</code>, имена в нижнем регистре, базовые значения 0. В группах ниже <code>&lt;element&gt;</code> — имя одного из 13 непризматических элементов, например <code>fire</code>. <a href="#custom-attributes">Собственные атрибуты</a> используют namespace элемента.</p>
           <div class="table-wrap" tabindex="0" role="region" aria-label="Атрибуты Abloom">
             <table>
               <thead><tr><th scope="col">ID без namespace</th><th scope="col">Диапазон</th><th scope="col">Назначение</th></tr></thead>
               <tbody>
-                <tr><th scope="row"><code>crit_chance</code>, <code>resonance_crit_chance</code></th><td>−2…2</td><td>Шанс обычного / резонансного крита; расчёт ограничивает итог значениями 0…2.</td></tr>
-                <tr><th scope="row"><code>crit_dmg</code>, <code>resonance_crit_dmg</code></th><td>−10…10</td><td>Добавочный критический урон; расчёт ограничивает итог значениями 0…10.</td></tr>
+                <tr><th scope="row"><code>crit_chance</code></th><td>−2…2</td><td>Итоговый шанс крита обычного удара ограничен диапазоном 0…2.</td></tr>
+                <tr><th scope="row"><code>crit_dmg</code></th><td>−10…10</td><td>Итоговый бонус критического урона обычного удара ограничен диапазоном 0…10.</td></tr>
                 <tr><th scope="row"><code>resonance_accumulation_buildup</code></th><td>−1…1</td><td>Накопление умножается на <code>1 + value</code>.</td></tr>
                 <tr><th scope="row"><code>resonance_frequency_bonus</code></th><td>−500…500</td><td>Прибавка к частоте резонанса оружия.</td></tr>
                 <tr><th scope="row"><code>&lt;element&gt;_dmg_bonus</code>, <code>dmg_bonus</code></th><td>−1…1</td><td>Элементальный и общий бонус исходящего урона.</td></tr>
@@ -929,7 +990,7 @@ DamageModificationManager.registerModifier(
       </section>
 
       <footer>
-        <p><strong>Abloom API</strong> · Auranite Studio · GPLv3<br>Руководство для 1.0.0-beta.41+1.21.1-neoforge. Описание сверено с исходниками обработчиков, реестров, загрузчиков JSON и клиентского конфига.</p>
+        <p><strong>Abloom API</strong> · Auranite Studio · GPLv3<br>Руководство для 1.0.0-beta.45+1.21.1-neoforge. Описание сверено с исходниками обработчиков, реестров, загрузчиков JSON и клиентского конфига.</p>
         <a href="#overview">К началу страницы ↑</a>
         <a href="https://github.com/Auranite-Studio/Abloom-API">Исходный код проекта</a>
         <p>Страница работает локально и не требует внешних библиотек или подключения к интернету. Содержание доступно без JavaScript.</p>

@@ -1,19 +1,19 @@
 {
   "providers": [
     {"type":"space", "advances":{"\uE00E":9}},
-    {"type":"bitmap", "file":"abloom:mob_effect/fire_resonance.png",      "height":8, "ascent":7, "chars":["\uE000"]},
-    {"type":"bitmap", "file":"abloom:mob_effect/physical_resonance.png",  "height":8, "ascent":7, "chars":["\uE001"]},
-    {"type":"bitmap", "file":"abloom:mob_effect/wind_resonance.png",      "height":8, "ascent":7, "chars":["\uE002"]},
-    {"type":"bitmap", "file":"abloom:mob_effect/earth_resonance.png",     "height":8, "ascent":7, "chars":["\uE003"]},
-    {"type":"bitmap", "file":"abloom:mob_effect/water_resonance.png",     "height":8, "ascent":7, "chars":["\uE004"]},
-    {"type":"bitmap", "file":"abloom:mob_effect/ice_resonance.png",       "height":8, "ascent":7, "chars":["\uE005"]},
-    {"type":"bitmap", "file":"abloom:mob_effect/electric_resonance.png",  "height":8, "ascent":7, "chars":["\uE006"]},
-    {"type":"bitmap", "file":"abloom:mob_effect/energy_resonance.png",    "height":8, "ascent":7, "chars":["\uE007"]},
-    {"type":"bitmap", "file":"abloom:mob_effect/natural_resonance.png",   "height":8, "ascent":7, "chars":["\uE008"]},
-    {"type":"bitmap", "file":"abloom:mob_effect/quantum_resonance.png",   "height":8, "ascent":7, "chars":["\uE009"]},
-    {"type":"bitmap", "file":"abloom:mob_effect/ether_resonance.png",     "height":8, "ascent":7, "chars":["\uE00A"]},
-    {"type":"bitmap", "file":"abloom:mob_effect/light_resonance.png",     "height":8, "ascent":7, "chars":["\uE00B"]},
-    {"type":"bitmap", "file":"abloom:mob_effect/shadow_resonance.png",    "height":8, "ascent":7, "chars":["\uE00C"]},
-    {"type":"bitmap", "file":"abloom:mob_effect/prismatic_resonance.png", "height":8, "ascent":7, "chars":["\uE00D"]}
+    {"type":"bitmap", "file":"abloom:element/fire.png",      "height":8, "ascent":7, "chars":["\uE000"]},
+    {"type":"bitmap", "file":"abloom:element/physical.png",  "height":8, "ascent":7, "chars":["\uE001"]},
+    {"type":"bitmap", "file":"abloom:element/wind.png",      "height":8, "ascent":7, "chars":["\uE002"]},
+    {"type":"bitmap", "file":"abloom:element/earth.png",     "height":8, "ascent":7, "chars":["\uE003"]},
+    {"type":"bitmap", "file":"abloom:element/water.png",     "height":8, "ascent":7, "chars":["\uE004"]},
+    {"type":"bitmap", "file":"abloom:element/ice.png",       "height":8, "ascent":7, "chars":["\uE005"]},
+    {"type":"bitmap", "file":"abloom:element/electric.png",  "height":8, "ascent":7, "chars":["\uE006"]},
+    {"type":"bitmap", "file":"abloom:element/energy.png",    "height":8, "ascent":7, "chars":["\uE007"]},
+    {"type":"bitmap", "file":"abloom:element/natural.png",   "height":8, "ascent":7, "chars":["\uE008"]},
+    {"type":"bitmap", "file":"abloom:element/quantum.png",   "height":8, "ascent":7, "chars":["\uE009"]},
+    {"type":"bitmap", "file":"abloom:element/ether.png",     "height":8, "ascent":7, "chars":["\uE00A"]},
+    {"type":"bitmap", "file":"abloom:element/light.png",     "height":8, "ascent":7, "chars":["\uE00B"]},
+    {"type":"bitmap", "file":"abloom:element/shadow.png",    "height":8, "ascent":7, "chars":["\uE00C"]},
+    {"type":"bitmap", "file":"abloom:element/prismatic.png", "height":8, "ascent":7, "chars":["\uE00D"]}
   ]
 }

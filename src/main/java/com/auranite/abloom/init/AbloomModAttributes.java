@@ -1,15 +1,24 @@
 package com.auranite.abloom.init;
 
 import com.auranite.abloom.AbloomMod;
+import com.auranite.abloom.datapack.CustomElementProvider;
 
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.RangedAttribute;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.RegisterEvent;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @EventBusSubscriber
 public class AbloomModAttributes {
@@ -29,10 +38,6 @@ public class AbloomModAttributes {
             attribute("resonance_accumulation_buildup", -1, 1);
     public static final DeferredHolder<Attribute, Attribute> RESONANCE_FREQUENCY_BONUS =
             attribute("resonance_frequency_bonus", -500, 500);
-    public static final DeferredHolder<Attribute, Attribute> RESONANCE_CRIT_CHANCE =
-            attribute("resonance_crit_chance", -2, 2);
-    public static final DeferredHolder<Attribute, Attribute> RESONANCE_CRIT_DMG =
-            attribute("resonance_crit_dmg", -10, 10);
     public static final DeferredHolder<Attribute, Attribute> FIRE_DMG_BONUS =
             attribute("fire_dmg_bonus", -1, 1);
     public static final DeferredHolder<Attribute, Attribute> PHYSICAL_DMG_BONUS =
@@ -120,10 +125,36 @@ public class AbloomModAttributes {
     public static final DeferredHolder<Attribute, Attribute> INCOMING_DMG =
             attribute("incoming_dmg", -1, 1);
 
+    private static final List<Holder<Attribute>> CUSTOM_ATTRIBUTES = new ArrayList<>();
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void registerCustomAttributes(RegisterEvent event) {
+        event.register(Registries.ATTRIBUTE, helper -> {
+            for (var element : CustomElementProvider.attributeOwnersFromMods()) {
+                registerCustom(helper, element.withSuffix("_dmg_bonus"), -1);
+                registerCustom(helper, element.withSuffix("_resist_mod"), -1);
+                registerCustom(helper, element.withSuffix("_res_shred"), 0);
+            }
+        });
+    }
+
+    private static void registerCustom(RegisterEvent.RegisterHelper<Attribute> helper,
+            ResourceLocation id, double min) {
+        if (!BuiltInRegistries.ATTRIBUTE.containsKey(id)) {
+            helper.register(id, new RangedAttribute(id.toLanguageKey("attribute"), 0, min, 1).setSyncable(true));
+        }
+        CUSTOM_ATTRIBUTES.add(BuiltInRegistries.ATTRIBUTE.getHolder(id).orElseThrow());
+    }
+
     @SubscribeEvent
     public static void addAttributes(EntityAttributeModificationEvent event) {
         for (var attribute : REGISTRY.getEntries()) {
             for (var entity : event.getTypes()) event.add(entity, attribute);
+        }
+        for (var attribute : CUSTOM_ATTRIBUTES) {
+            for (var entity : event.getTypes()) {
+                if (!event.has(entity, attribute)) event.add(entity, attribute);
+            }
         }
     }
 }

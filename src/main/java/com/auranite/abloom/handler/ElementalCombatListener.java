@@ -27,6 +27,7 @@ public interface ElementalCombatListener {
     record ResonanceCritical(double chance, double bonus) {}
 
     /** Called before the roll for threshold, forced and standalone shattered explosions.
+     * Chance and bonus start at zero. Each listener receives the previous listener's result.
      * Chance 1 guarantees a single critical. Bonus 0.4 adds 40% damage. */
     default ResonanceCritical modifyResonanceCritical(LivingEntity target, LivingEntity attacker,
             IElementalType type, ResonanceCritical current) {

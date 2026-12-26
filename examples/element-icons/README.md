@@ -15,7 +15,9 @@
 | --- | --- |
 | [Пустота](datapack/data/yourmod/elemental_types/void.json) | `icon` для чисел урона, `tooltip_icon` для подсказок и резонанса над существами. Можно оставить только `icon` для всех трёх мест. |
 | [Иней](datapack/data/yourmod/elemental_types/frost.json) | Автопоиск по ID находит [frost.png](resourcepack/assets/yourmod/textures/element/frost.png). |
-| [Искра](datapack/data/yourmod/elemental_types/ember.json) | Без собственного PNG использует иконку базового элемента FIRE. |
+| [Искра](datapack/data/yourmod/elemental_types/ember.json) | Без собственного PNG использует иконку базового элемента FIRE из `abloom:textures/element/fire.png`. |
+
+Чтобы взять встроенную иконку без наследования атрибутов, добавьте в JSON элемента `"icon": "abloom:textures/element/fire.png"`. Старые JSON со ссылками на встроенные иконки продолжают работать. Если ваш ресурс-пак заменяет огненную иконку, перенесите `assets/abloom/textures/mob_effect/fire_resonance.png` в `assets/abloom/textures/element/fire.png`. Для остальных встроенных элементов используйте тот же принцип.
 
 Текстуры для демонстрации взяты из ресурсов Abloom API. Можно заменить их своими квадратными PNG с прозрачным фоном. Дополнительный шрифт для кастомных элементов создавать не требуется.
 

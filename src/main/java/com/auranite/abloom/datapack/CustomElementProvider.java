@@ -7,8 +7,10 @@ import com.google.gson.JsonElement;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Loads custom elemental type definitions from datapack JSON files.
@@ -42,6 +44,23 @@ import java.util.Map;
 public class CustomElementProvider {
 
     public static final String DATAPACK_PATH = "elemental_types";
+
+    /** Startup only. World packs and network snapshots cannot change the attribute registry. */
+    public static Set<ResourceLocation> attributeOwnersFromMods() {
+        Set<ResourceLocation> owners = new LinkedHashSet<>();
+        DatapackJsonResources.loadFromMods(DATAPACK_PATH, (source, modId, json) -> {
+            var flag = json.get("register_attributes");
+            if (flag == null || flag.isJsonNull()) return false;
+            if (!flag.isJsonPrimitive() || !flag.getAsJsonPrimitive().isBoolean()) {
+                throw new IllegalArgumentException("register_attributes must be a boolean");
+            }
+            if (!flag.getAsBoolean()) return false;
+            var data = CustomElementData.fromJson(json);
+            if (data.baseElement() != null && !data.baseElement().isBlank()) return false;
+            return owners.add(data.elementId());
+        });
+        return owners;
+    }
 
     /**
      * Loads all custom elemental types from all mod resources. Should be called during mod

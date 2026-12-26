@@ -38,10 +38,23 @@ class ElementIconsTest {
         assertEquals(new ElementIconTextures(SMALL, ICON), ElementIconTextures.resolve(data, id -> true));
         assertEquals(new ElementIconTextures(ICON, ICON), ElementIconTextures.resolve(data, ICON::equals));
         var auto = ResourceLocation.parse("yourmod:textures/element/void.png");
-        var base = ResourceLocation.parse("abloom:textures/mob_effect/fire_resonance.png");
+        var base = ResourceLocation.parse("abloom:textures/element/fire.png");
         assertEquals(new ElementIconTextures(auto, auto), ElementIconTextures.resolve(data, Set.of(auto, base)::contains));
         assertEquals(new ElementIconTextures(base, base), ElementIconTextures.resolve(data, base::equals));
         assertEquals(new ElementIconTextures(null, null), ElementIconTextures.resolve(data, id -> false));
+    }
+
+    @Test
+    void oldBuiltinReferencesResolveToMovedTextures() {
+        var fire = ResourceLocation.parse("abloom:textures/element/fire.png");
+        var old = ResourceLocation.parse("abloom:textures/mob_effect/fire_resonance.png");
+        var data = CustomElementData.builder().elementId(ID).icon(old).build();
+        assertEquals(new ElementIconTextures(fire, fire), ElementIconTextures.resolve(data, fire::equals));
+        assertEquals(old, ElementIconTextures.resolve(data, Set.of(old, fire)::contains).tooltip());
+        var legacy = CustomElementData.fromJson(JsonParser.parseString("""
+                {"element_id":"yourmod:void", "resonance_display_effect":"abloom:fire_resonance"}
+                """).getAsJsonObject());
+        assertEquals(fire, ElementIconTextures.resolve(legacy, fire::equals).tooltip());
     }
 
     @Test

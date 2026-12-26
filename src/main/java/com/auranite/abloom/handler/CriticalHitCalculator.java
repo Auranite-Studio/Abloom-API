@@ -8,8 +8,10 @@ import com.auranite.abloom.registries.ElementalWeaponRegistry;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
 
-/** Shares the crit roll while keeping weapon and resonance attributes independent. */
+/** Regular hits use attacker and weapon stats. Combat listeners supply resonance crits. */
 final class CriticalHitCalculator {
+    private static final ResonanceCritical NO_RESONANCE_CRIT = new ResonanceCritical(0, 0);
+
     private CriticalHitCalculator() {}
 
     static CritResult apply(LivingEntity attacker, float damage, boolean resonance) {
@@ -20,34 +22,20 @@ final class CriticalHitCalculator {
             ElementalWeaponRegistry.WeaponData weapon, LivingEntity target, IElementalType type) {
         if (attacker == null) return new CritResult(damage, false, false);
 
-        double chance;
-        double bonus;
         if (resonance) {
-            chance =
-                    ElementDamageAttributes.getValue(
-                            attacker, AbloomModAttributes.RESONANCE_CRIT_CHANCE);
-            bonus =
-                    ElementDamageAttributes.getValue(
-                            attacker, AbloomModAttributes.RESONANCE_CRIT_DMG);
-            if (target != null && type != null && !ElementDamageHandler.LISTENERS.isEmpty()) {
-                var critical = new ResonanceCritical(chance, bonus);
-                for (var listener : ElementDamageHandler.LISTENERS) {
-                    critical = listener.modifyResonanceCritical(target, attacker, type, critical);
-                }
-                chance = critical.chance();
-                bonus = critical.bonus();
+            if (target == null || type == null) return new CritResult(damage, false, false);
+            var critical = NO_RESONANCE_CRIT;
+            for (var listener : ElementDamageHandler.LISTENERS) {
+                critical = listener.modifyResonanceCritical(target, attacker, type, critical);
             }
-        } else {
-            chance =
-                    ElementDamageAttributes.getValue(attacker, AbloomModAttributes.CRIT_CHANCE)
-                            + weapon.critChance();
-            bonus =
-                    ElementDamageAttributes.getValue(attacker, AbloomModAttributes.CRIT_DMG)
-                            + weapon.critDamage();
+            if (critical.chance() <= 0.0) return new CritResult(damage, false, false);
+            return roll(attacker.level().random, damage, critical.chance(), critical.bonus());
         }
 
-        // A disabled resonance crit does not consume a random value. Regular hits still do.
-        if (resonance && chance <= 0.0) return new CritResult(damage, false, false);
+        double chance = ElementDamageAttributes.getValue(attacker, AbloomModAttributes.CRIT_CHANCE)
+                + weapon.critChance();
+        double bonus = ElementDamageAttributes.getValue(attacker, AbloomModAttributes.CRIT_DMG)
+                + weapon.critDamage();
         return roll(attacker.level().random, damage, chance, bonus);
     }
 
