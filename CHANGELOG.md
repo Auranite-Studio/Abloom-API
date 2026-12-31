@@ -1,3 +1,6 @@
+**1.0 BETA 46**
+* Fixed some resonance effects icons
+
 **1.0 BETA 45**
 
 * Added green up arrows for elemental weaknesses and red down arrows for resistances on resonance icons above mobs. These markers reflect entity type tags.
